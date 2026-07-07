@@ -3,11 +3,9 @@
 -->
 
 <script lang="ts">
-	import { page } from '$app/state';
 	import { scale } from 'svelte/transition';
 
 	import { ArcaneButton } from '#lib/components/arcane-button/index.js';
-	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import { UseClipboard } from '#lib/hooks/use-clipboard.svelte.js';
 	import { CopyIcon, CloseIcon, CheckIcon } from '#lib/icons/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -34,7 +32,9 @@
 
 	const resolvedSize = $derived(size === 'icon' && children ? 'default' : size);
 
-	const isSecure = window.isSecureContext || page.url.hostname === 'localhost' || page.url.hostname === '127.0.0.1';
+	// The Clipboard API is only exposed in secure contexts. When it's unavailable
+	// (usually an insecure/non-HTTPS connection) we hide the button entirely.
+	const canCopy = typeof navigator !== 'undefined' && !!navigator.clipboard;
 </script>
 
 {#snippet idleIcon()}
@@ -52,7 +52,7 @@
 	</div>
 {/snippet}
 
-{#if isSecure}
+{#if canCopy}
 	<ArcaneButton
 		bind:ref
 		action="base"
@@ -93,28 +93,4 @@
 		</span>
 		{@render children?.()}
 	</ArcaneButton>
-{:else}
-	<Tooltip.Root>
-		<Tooltip.Trigger class="rounded-xl">
-			<ArcaneButton
-				bind:ref
-				action="base"
-				tone={variant === 'ghost' ? 'ghost' : 'outline'}
-				size={resolvedSize}
-				{tabindex}
-				class={cn('flex cursor-not-allowed items-center gap-2 opacity-50', className)}
-				type="button"
-				name="copy"
-				disabled
-			>
-				<span class="grid place-items-center">
-					{@render idleIcon()}
-				</span>
-				{@render children?.()}
-			</ArcaneButton>
-		</Tooltip.Trigger>
-		<Tooltip.Content>
-			<p>{m.common_copy_https_required()}</p>
-		</Tooltip.Content>
-	</Tooltip.Root>
 {/if}

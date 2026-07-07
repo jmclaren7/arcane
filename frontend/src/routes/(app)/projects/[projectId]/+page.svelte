@@ -99,7 +99,7 @@
 	import { environmentName, listScopes } from '#lib/utils/environments.js';
 	import { capitalizeFirstLetter, withOccurrenceKeys } from '#lib/utils/formatting.js';
 	import { gitOpsComposeEditUrl, gitOpsFileEditUrl, gitOpsProjectUrl } from '#lib/utils/gitops.js';
-	import { toGitRouteUrl, toSafeHref } from '#lib/utils/navigation.js';
+	import { shortenGitCommit, toGitRouteUrl, toSafeHref } from '#lib/utils/navigation.js';
 	import { changedFields } from '#lib/utils/payload.js';
 	import { createForm } from '#lib/utils/settings.svelte.js';
 	import { globalVariablesToMap } from '#lib/utils/template-load.js';
@@ -2758,6 +2758,7 @@
 			{/if}
 
 			{#if project.lastSyncCommit}
+				{const shortCommit = $derived(shortenGitCommit(project.lastSyncCommit))}
 				{const commitUrl = $derived(
 					project.gitRepositoryURL
 						? toGitRouteUrl(
@@ -2777,13 +2778,14 @@
 								href={commitUrl}
 								target="_blank"
 								rel="external"
+								title={project.lastSyncCommit}
 								class="font-mono transition-colors hover:text-primary sm:rounded sm:bg-muted sm:px-1.5 sm:py-0.5"
 							>
-								{project.lastSyncCommit}
+								{shortCommit}
 							</a>
 						{:else}
-							<span class="font-mono sm:rounded sm:bg-muted sm:px-1.5 sm:py-0.5">
-								{project.lastSyncCommit}
+							<span title={project.lastSyncCommit} class="font-mono sm:rounded sm:bg-muted sm:px-1.5 sm:py-0.5">
+								{shortCommit}
 							</span>
 						{/if}
 					</div>

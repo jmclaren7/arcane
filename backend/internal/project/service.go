@@ -294,6 +294,7 @@ func (s *ProjectService) setGitOpsProjectLinked(gitOpsSync *GitOpsSync, project 
 		PullImageAfterSync:     gitOpsSync.PullImageAfterSync,
 		RedeployAfterSync:      gitOpsSync.RedeployAfterSync,
 		RedeployPolicy:         gitOpsSync.RedeployPolicy,
+		InjectCommitEnv:        gitOpsSync.InjectCommitEnv,
 		Mode:                   gitOpsSync.Mode,
 		BackupDirectory:        gitOpsSync.BackupDirectory,
 		CommitMessage:          gitOpsSync.CommitMessage,

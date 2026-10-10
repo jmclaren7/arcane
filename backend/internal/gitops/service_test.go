@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json/v2"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -35,8 +36,10 @@ import (
 	registryInternal "getarcane.dev/arcane/v3/internal/registry"
 	"getarcane.dev/arcane/v3/internal/scheduler/entityjobs"
 	"getarcane.dev/arcane/v3/internal/scheduler/flow/flowtest"
+	"getarcane.dev/arcane/v3/internal/scheduler/runs"
 	settingsInternal "getarcane.dev/arcane/v3/internal/settings"
 	swarmInternal "getarcane.dev/arcane/v3/internal/swarm"
+	"getarcane.dev/arcane/v3/pkg/francis"
 	"getarcane.dev/arcane/v3/pkg/httpx"
 	"getarcane.dev/arcane/v3/pkg/pagination"
 	"getarcane.dev/arcane/v3/pkg/projects"
@@ -947,4 +950,170 @@ func TestGitOpsSyncService_DeleteSync_KeepsSwarmStackByDefault(t *testing.T) {
 	require.NoError(t, svc.DeleteSync(t.Context(), "0", "sync-swarm-stack", SyncDelete{}))
 
 	assert.Empty(t, *removed)
+}
+
+func setupDetachTestService(t *testing.T) (*GitOpsSyncService, *database.DB, *gitOpsSyncTestScheduler, *runs.Admission) {
+	t.Helper()
+	var listenConfig net.ListenConfig
+	listener, err := listenConfig.ListenPacket(t.Context(), "udp", "127.0.0.1:0")
+	require.NoError(t, err)
+	_, port, err := net.SplitHostPort(listener.LocalAddr().String())
+	require.NoError(t, err)
+	require.NoError(t, listener.Close())
+	runtime, err := francis.New(francis.Config{
+		DatabaseURL:   "file:" + filepath.ToSlash(filepath.Join(t.TempDir(), "actors.db")),
+		EncryptionKey: "arcane-test-actor-key-32-characters",
+		InstanceID:    "test",
+		Port:          port,
+	})
+	require.NoError(t, err)
+	gate := runs.NewAdmission(runtime.Service(), t.Name())
+	require.NoError(t, gate.Register(runtime))
+	runtimeCtx := context.WithoutCancel(t.Context())
+	require.NoError(t, runtime.Start(t.Context(), runtimeCtx, func(runtimeErr error) { t.Error(runtimeErr) }))
+	t.Cleanup(func() {
+		stopCtx, cancel := context.WithTimeout(runtimeCtx, 15*time.Second)
+		defer cancel()
+		require.NoError(t, runtime.Stop(stopCtx))
+	})
+
+	scheduler := &gitOpsSyncTestScheduler{}
+	base, db, _ := setupGitOpsSyncDirectoryTestService(t, scheduler)
+	return NewGitOpsSyncService(GitOpsSyncServiceParams{
+		DB:              db,
+		ProjectService:  base.projectService,
+		DockerService:   base.dockerService,
+		EventService:    base.eventService,
+		SettingsService: base.settingsService,
+		Ctx:             t.Context(),
+		Scheduler:       scheduler,
+		Admission:       gate,
+	}), db, scheduler, gate
+}
+
+func createDetachTestSyncAndProject(t *testing.T, db *database.DB, syncID, projectID string) {
+	t.Helper()
+	require.NoError(t, db.CreateProject(t.Context(), database.CreateProjectParams{
+		ID:              projectID,
+		Name:            "app",
+		Path:            t.TempDir(),
+		Status:          projectInternal.ProjectStatusStopped,
+		GitOpsManagedBy: &syncID,
+	}))
+	_, environmentErr := db.CreateEnvironment(t.Context(), database.CreateEnvironmentParams{ID: "0"})
+	require.NoError(t, environmentErr)
+	require.NoError(t, db.SaveGitRepository(t.Context(), database.SaveGitRepositoryParams{ID: "repo-1"}))
+	require.NoError(t, db.CreateGitOpsSync(t.Context(), database.CreateGitOpsSyncParams{
+		ID:            syncID,
+		Name:          "Detach Sync",
+		EnvironmentID: "0",
+		RepositoryID:  "repo-1",
+		ComposePath:   "apps/app/compose.yaml",
+		ProjectName:   "app",
+		ProjectID:     &projectID,
+		AutoSync:      true,
+		SyncInterval:  5,
+	}))
+}
+
+func TestGitOpsSyncService_DetachManagedProjectsWaitsForActiveSync(t *testing.T) {
+	svc, db, scheduler, gate := setupDetachTestService(t)
+	syncID, projectID := "sync-detach-race", "proj-detach-race"
+	createDetachTestSyncAndProject(t, db, syncID, projectID)
+
+	// Stand in for a run that already passed PerformSync's admission and is
+	// holding the ProjectID it loaded.
+	lease, admitted, err := gate.TryAcquire(t.Context(), types.SchedulerAdmissionKey{Scope: gitOpsSyncAdmissionScope, ID: syncID})
+	require.NoError(t, err)
+	require.True(t, admitted)
+
+	done := make(chan error, 1)
+	go func() {
+		done <- svc.DetachManagedProjects(t.Context(), "0", syncID, types.Actor{})
+	}()
+	select {
+	case detachErr := <-done:
+		require.FailNowf(t, "detached while a sync held admission", "%v", detachErr)
+	case <-time.After(400 * time.Millisecond):
+	}
+
+	project, err := db.GetProject(t.Context(), projectID)
+	require.NoError(t, err)
+	require.NotNil(t, project.GitOpsManagedBy, "the binding must survive while the in-flight run holds it")
+	assert.Empty(t, scheduler.removed, "a waiting detach must not unregister the job yet")
+
+	lease.Release(t.Context())
+	select {
+	case detachErr := <-done:
+		require.NoError(t, detachErr)
+	case <-time.After(5 * time.Second):
+		require.FailNow(t, "detach did not run after admission was released")
+	}
+	project, err = db.GetProject(t.Context(), projectID)
+	require.NoError(t, err)
+	assert.Nil(t, project.GitOpsManagedBy)
+}
+
+func TestGitOpsSyncService_DetachManagedProjectsUnregistersJob(t *testing.T) {
+	svc, db, scheduler, _ := setupDetachTestService(t)
+	syncID, projectID := "sync-detach-job", "proj-detach-job"
+	createDetachTestSyncAndProject(t, db, syncID, projectID)
+
+	require.NoError(t, svc.DetachManagedProjects(t.Context(), "0", syncID, types.Actor{}))
+
+	// A scheduled run returns early on AutoSync=false but never unregisters, so
+	// the detach has to remove the job itself.
+	assert.Contains(t, scheduler.removed, entityjobs.GitOpsSyncJobPrefix+syncID)
+
+	project, err := db.GetProject(t.Context(), projectID)
+	require.NoError(t, err)
+	assert.Nil(t, project.GitOpsManagedBy)
+
+	syncRecord, err := db.GetGitOpsSync(t.Context(), syncID)
+	require.NoError(t, err)
+	assert.False(t, syncRecord.AutoSync)
+	assert.Nil(t, syncRecord.ProjectID)
+}
+
+func TestGitOpsSyncService_DetachManagedProjectsReleasesStrandedProject(t *testing.T) {
+	svc, db, scheduler, _ := setupDetachTestService(t)
+
+	deletedSyncID := "sync-deleted-by-old-build"
+	projectID := "proj-stranded"
+	require.NoError(t, db.CreateProject(t.Context(), database.CreateProjectParams{
+		ID:              projectID,
+		Name:            "stranded",
+		Path:            t.TempDir(),
+		Status:          projectInternal.ProjectStatusStopped,
+		GitOpsManagedBy: &deletedSyncID,
+	}))
+
+	// Nothing can run for a sync that is gone, so the release must still go through.
+	require.NoError(t, svc.DetachManagedProjects(t.Context(), "0", deletedSyncID, types.Actor{}))
+	assert.Empty(t, scheduler.removed)
+
+	project, err := db.GetProject(t.Context(), projectID)
+	require.NoError(t, err)
+	assert.Nil(t, project.GitOpsManagedBy)
+}
+
+func TestGitOpsSyncService_DetachManagedProjectsRefusesDiscoveredSync(t *testing.T) {
+	svc, db, scheduler, _ := setupDetachTestService(t)
+	syncID, projectID := "sync-detach-child", "proj-detach-child"
+	createDetachTestSyncAndProject(t, db, syncID, projectID)
+	require.NoError(t, db.CreateGitOpsSync(t.Context(), database.CreateGitOpsSyncParams{
+		ID:            "sync-parent",
+		Name:          "parent",
+		EnvironmentID: "0",
+		RepositoryID:  "repo-1",
+		Mode:          types.GitOpsSyncModeDiscover,
+	}))
+	databaseTesting.Exec(t, db, "UPDATE gitops_syncs SET parent_sync_id = 'sync-parent' WHERE id = ?", syncID)
+
+	require.ErrorIs(t, svc.DetachManagedProjects(t.Context(), "0", syncID, types.Actor{}), errDetachDiscovered)
+	assert.Empty(t, scheduler.removed)
+
+	project, err := db.GetProject(t.Context(), projectID)
+	require.NoError(t, err)
+	assert.NotNil(t, project.GitOpsManagedBy, "the discovery sync still owns the project")
 }

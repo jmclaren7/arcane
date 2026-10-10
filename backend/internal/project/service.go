@@ -244,6 +244,72 @@ func (s *ProjectService) EnsureGitOpsProjectLinked(ctx context.Context, gitOpsSy
 	return nil
 }
 
+// ReleaseGitOpsProjectLinks is the inverse of EnsureGitOpsProjectLinked: every
+// project managed by syncID becomes a regular project again, and the sync stops
+// pointing at one with auto-sync switched off, so a restart does not re-register
+// its job. Files and containers are left untouched. A sync row that no longer
+// exists is still released, which is how projects stranded by a sync deleted
+// before deletes cleared the link become editable again.
+//
+// Callers must hold the sync's admission lease (see
+// GitOpsSyncService.DetachManagedProjects), otherwise a run already past
+// PerformSync's admission can re-establish the binding it loaded before the
+// release.
+func (s *ProjectService) ReleaseGitOpsProjectLinks(ctx context.Context, syncID string, actor types.Actor) ([]database.Project, error) {
+	syncID = strings.TrimSpace(syncID)
+	if syncID == "" {
+		return nil, errors.New("GitOps sync ID is required")
+	}
+
+	var released []database.Project
+	if err := s.db.InTx(ctx, func(tx *database.Queries) error {
+		now := time.Now().UTC()
+		var releaseErr error
+		if released, releaseErr = tx.ReleaseGitOpsManagedProjects(ctx, database.ReleaseGitOpsManagedProjectsParams{ //exhaustruct:enforce
+			UpdatedAt: &now,
+			SyncID:    &syncID,
+		}); releaseErr != nil {
+			return fmt.Errorf("failed to clear the GitOps link for sync %s: %w", syncID, releaseErr)
+		}
+		if detachErr := tx.DetachGitOpsSync(ctx, database.DetachGitOpsSyncParams{ //exhaustruct:enforce
+			UpdatedAt: &now,
+			ID:        syncID,
+		}); detachErr != nil {
+			return fmt.Errorf("failed to release GitOps sync %s: %w", syncID, detachErr)
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+
+	for i := range released {
+		// The compose file was resolved through the sync's compose path; drop the
+		// parsed entries so the next load rediscovers it from the directory.
+		s.invalidateProjectCaches(released[i].ID)
+		metadata := database.JSON{"action": "gitops-detached", "projectID": released[i].ID, "projectName": released[i].Name, "syncID": syncID}
+		s.logProjectEvent(ctx, eventInternal.EventTypeProjectUpdate, released[i].ID, released[i].Name, actor, metadata, "could not log project GitOps detach action")
+	}
+
+	return released, nil
+}
+
+// clearOrphanedGitOpsLinks releases projects whose gitops_managed_by points at
+// a sync that no longer exists. Such a link is never recreated by a sync run, yet
+// it keeps the project read-only in the UI and exempt from filesystem cleanup, so
+// a project orphaned by a deleted sync would otherwise stay stuck forever. A sync
+// is always created before the project that references it, so there is no window
+// where a live link looks orphaned.
+func (s *ProjectService) clearOrphanedGitOpsLinks(ctx context.Context) error {
+	cleared, err := s.db.ClearOrphanedProjectGitOpsLinks(ctx, new(time.Now().UTC()))
+	if err != nil {
+		return fmt.Errorf("clear orphaned gitops project links failed: %w", err)
+	}
+	if cleared > 0 {
+		slog.InfoContext(ctx, "Released projects whose GitOps sync no longer exists; they are regular projects again", "count", cleared)
+	}
+	return nil
+}
+
 func (s *ProjectService) ValidateComposeDirectory(ctx context.Context, projectName, projectPath, composeFileName string) (int, error) {
 	env := s.newProjectMetadataEnv(ctx, nil)
 	if env.projectsDirectoryErr != nil {
@@ -3884,6 +3950,12 @@ func (s *ProjectService) SyncProjectsFromFileSystem(ctx context.Context) error {
 		return err
 	}
 	maps.Copy(seen, renameSyncState.ProtectSeenPaths)
+
+	// Before cleanup decides anything, because a stale GitOps link exempts a
+	// project from it.
+	if orphanErr := s.clearOrphanedGitOpsLinks(ctx); orphanErr != nil {
+		slog.WarnContext(ctx, "error clearing orphaned GitOps project links", "error", orphanErr)
+	}
 
 	// Decided up front so the mass-wipe guard can veto a suspicious pass as a whole.
 	all, findErr := s.db.ListProjectIdentities(ctx)

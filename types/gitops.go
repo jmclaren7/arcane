@@ -125,6 +125,8 @@ type (
 		DiscoverPrune     bool `json:"discoverPrune,omitempty" required:"false" doc:"Destroy managed projects or swarm stacks when their compose file is removed from the repository; discover syncs only"`
 		BackupOnSave      bool `json:"backupOnSave" required:"false" doc:"Run the sync when project files are saved in Arcane; defaults to true, backup and bidirectional syncs only"`
 		BackupPending     bool `json:"backupPending" readOnly:"true"`
+
+		InjectCommitEnv bool `json:"injectCommitEnv" required:"false" doc:"Write ARCANE_GIT_COMMIT, ARCANE_GIT_COMMIT_SHORT and ARCANE_GIT_BRANCH into the synced project's env"`
 	}
 
 	GitOpsSyncCounts struct {

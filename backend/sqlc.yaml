@@ -4,7 +4,9 @@ servers:
     uri: ${SQLC_POSTGRES_URL}
 sql:
   - engine: postgresql
-    schema: internal/database/migrations/*.[cp]*.sql
+    schema:
+      - internal/database/migrations/*.[cp]*.sql
+      - internal/database/fork_schema.postgres.sql
     queries: internal/database/queries
     database:
       managed: true

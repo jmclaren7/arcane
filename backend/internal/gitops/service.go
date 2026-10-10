@@ -549,6 +549,7 @@ func (s *GitOpsSyncService) listedSyncs(ctx context.Context, rows []database.Lis
 			PullImageAfterSync:     row.PullImageAfterSync,
 			RedeployAfterSync:      row.RedeployAfterSync,
 			RedeployPolicy:         row.RedeployPolicy,
+			InjectCommitEnv:        row.InjectCommitEnv,
 			MaxSyncFiles:           maxFiles,
 			MaxSyncTotalSize:       maxTotalSize,
 			MaxSyncBinarySize:      maxBinarySize,
@@ -700,6 +701,7 @@ func (s *GitOpsSyncService) CreateSync(ctx context.Context, environmentID string
 		(change.Request.TargetType != "" && change.Request.TargetType != "project" ||
 			change.Request.SyncDirectory || change.Request.PullImageAfterSync || change.Request.RedeployAfterSync ||
 			hasBackupDisallowedRedeployPolicy(change.Request, change.Submitted) ||
+			change.Request.InjectCommitEnv ||
 			change.Submitted["composeOverridePath"] || change.Submitted["envContent"] ||
 			hasPreDeployConfig(change.Submitted)):
 		return nil, common.Classify(common.ErrValidation, &types.FieldError{Field: "mode", Err: errors.New("deployment options cannot be set on a backup sync")})
@@ -784,6 +786,7 @@ func (s *GitOpsSyncService) CreateSync(ctx context.Context, environmentID string
 		PullImageAfterSync:   change.Request.PullImageAfterSync,
 		RedeployAfterSync:    redeployPolicy == types.GitOpsRedeployPolicyAlways,
 		RedeployPolicy:       redeployPolicy,
+		InjectCommitEnv:      change.Request.InjectCommitEnv,
 		MaxSyncFiles:         kit.Ternary(change.Submitted["maxSyncFiles"], change.Request.MaxSyncFiles, defaultMaxFiles),
 		MaxSyncTotalSize:     kit.Ternary(change.Submitted["maxSyncTotalSize"], change.Request.MaxSyncTotalSize, defaultMaxTotalSize),
 		MaxSyncBinarySize:    kit.Ternary(change.Submitted["maxSyncBinarySize"] || mode == types.GitOpsSyncModeBidirectional, change.Request.MaxSyncBinarySize, defaultMaxBinarySize),
@@ -1075,6 +1078,7 @@ func (s *GitOpsSyncService) planUpdate(ctx context.Context, current *projectInte
 		"projectName":          req.ProjectName != current.ProjectName,
 		"syncDirectory":        req.SyncDirectory != current.SyncDirectory,
 		"pullImageAfterSync":   req.PullImageAfterSync != current.PullImageAfterSync,
+		"injectCommitEnv":      req.InjectCommitEnv != current.InjectCommitEnv,
 		"maxSyncFiles":         req.MaxSyncFiles != maxFiles,
 		"maxSyncTotalSize":     req.MaxSyncTotalSize != maxTotalSize,
 		"maxSyncBinarySize":    req.MaxSyncBinarySize != maxBinarySize,
@@ -1104,6 +1108,7 @@ func (s *GitOpsSyncService) planUpdate(ctx context.Context, current *projectInte
 		SyncInterval:            kit.Ternary(submitted["syncInterval"], new(int64(req.SyncInterval)), nil),
 		SyncDirectory:           kit.Ternary(submitted["syncDirectory"], &req.SyncDirectory, nil),
 		PullImageAfterSync:      kit.Ternary(submitted["pullImageAfterSync"], &req.PullImageAfterSync, nil),
+		InjectCommitEnv:         kit.Ternary(submitted["injectCommitEnv"], &req.InjectCommitEnv, nil),
 		RedeployPolicy:          policy,
 		RedeployAfterSync:       kit.Ternary(policy != nil, new(kit.FromPtr(policy) == types.GitOpsRedeployPolicyAlways), nil),
 		MaxSyncFiles:            kit.Ternary(submitted["maxSyncFiles"], new(int64(req.MaxSyncFiles)), nil),

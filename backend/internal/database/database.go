@@ -186,6 +186,9 @@ func Initialize(ctx context.Context, databaseURL string, options MigrationOption
 		slog.ErrorContext(ctx, "Failed to run migrations", "error", migrationErr)
 		return nil, fmt.Errorf("failed to run migrations: %w", migrationErr)
 	}
+	if forkSchemaErr := ensureForkSchema(ctx, writer, provider); forkSchemaErr != nil {
+		return nil, fmt.Errorf("failed to apply fork schema: %w", forkSchemaErr)
+	}
 	if readDSN != "" {
 		if readPoolErr := db.attachSQLiteReadPool(ctx, pool, readDSN); readPoolErr != nil {
 			return nil, readPoolErr

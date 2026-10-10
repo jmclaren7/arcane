@@ -271,6 +271,7 @@ func (s *GitOpsSyncService) createDiscoveredSync(ctx context.Context, parent *pr
 		TargetType:           parent.TargetType,
 		SyncDirectory:        parent.SyncDirectory,
 		PullImageAfterSync:   parent.PullImageAfterSync,
+		InjectCommitEnv:      parent.InjectCommitEnv,
 		RedeployPolicy:       parent.RedeployPolicy,
 		RedeployAfterSync:    parent.RedeployAfterSync,
 		MaxSyncFiles:         parent.MaxSyncFiles,
@@ -313,11 +314,11 @@ func inheritSettings(parent *projectInternal.GitOpsSync, child database.GitOpsSy
 		envContent = new("")
 	}
 	changed := !reflect.DeepEqual([]any{
-		child.RepositoryID, child.Branch, child.ComposePath, child.EnvContent, child.TargetType, child.SyncDirectory, child.PullImageAfterSync,
+		child.RepositoryID, child.Branch, child.ComposePath, child.EnvContent, child.TargetType, child.SyncDirectory, child.PullImageAfterSync, child.InjectCommitEnv,
 		child.RedeployPolicy, child.RedeployAfterSync, child.MaxSyncFiles, child.MaxSyncTotalSize, child.MaxSyncBinarySize,
 		child.PreDeployScriptPath, child.PreDeployRunnerImage, child.PreDeployEnv, child.PreDeployExtraMounts, child.PreDeployTimeoutSec, child.PreDeployNetworkMode,
 	}, []any{
-		parent.RepositoryID, parent.Branch, stack.composePath, envContent, parent.TargetType, parent.SyncDirectory, parent.PullImageAfterSync,
+		parent.RepositoryID, parent.Branch, stack.composePath, envContent, parent.TargetType, parent.SyncDirectory, parent.PullImageAfterSync, parent.InjectCommitEnv,
 		parent.RedeployPolicy, parent.RedeployAfterSync, parent.MaxSyncFiles, parent.MaxSyncTotalSize, parent.MaxSyncBinarySize,
 		parent.PreDeployScriptPath, parent.PreDeployRunnerImage, parent.PreDeployEnv, parent.PreDeployExtraMounts, parent.PreDeployTimeoutSec, parent.PreDeployNetworkMode,
 	})
@@ -333,6 +334,7 @@ func inheritSettings(parent *projectInternal.GitOpsSync, child database.GitOpsSy
 		TargetType:              &parent.TargetType,
 		SyncDirectory:           &parent.SyncDirectory,
 		PullImageAfterSync:      &parent.PullImageAfterSync,
+		InjectCommitEnv:         &parent.InjectCommitEnv,
 		RedeployPolicy:          &parent.RedeployPolicy,
 		RedeployAfterSync:       &parent.RedeployAfterSync,
 		MaxSyncFiles:            new(int64(parent.MaxSyncFiles)),

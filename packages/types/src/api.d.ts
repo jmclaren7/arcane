@@ -1788,6 +1788,7 @@ export type GitOpsSync = {
 	environmentId: string;
 	environmentName?: string;
 	id: string;
+	injectCommitEnv: boolean;
 	lastBackupAt?: string;
 	lastSyncAt?: string;
 	lastSyncCommit?: string;
@@ -1836,6 +1837,7 @@ export type GitOpsSyncBody = {
 	discoverPath?: string;
 	discoverPrune?: boolean;
 	envContent?: string;
+	injectCommitEnv?: boolean;
 	maxSyncBinarySize?: number;
 	maxSyncFiles?: number;
 	maxSyncTotalSize?: number;

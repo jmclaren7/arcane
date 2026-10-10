@@ -85,8 +85,8 @@ func (q *Queries) CountProjectGitBackups(ctx context.Context, projectID *string)
 }
 
 const createGitOpsSync = `-- name: CreateGitOpsSync :exec
-INSERT INTO gitops_syncs (id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, last_backup_snapshot, pending_redeploy, compose_override_path, env_content, redeploy_policy, managed_hashes, deployed_services, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50, $51, $52, $53, $54, $55, $56, $57)
+INSERT INTO gitops_syncs (id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, last_backup_snapshot, pending_redeploy, compose_override_path, env_content, redeploy_policy, managed_hashes, deployed_services, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune, inject_commit_env)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50, $51, $52, $53, $54, $55, $56, $57, $58)
 `
 
 type CreateGitOpsSyncParams struct {
@@ -147,6 +147,7 @@ type CreateGitOpsSyncParams struct {
 	DiscoverInclude        StringSlice
 	DiscoverExclude        StringSlice
 	DiscoverPrune          bool
+	InjectCommitEnv        bool
 }
 
 func (q *Queries) CreateGitOpsSync(ctx context.Context, arg CreateGitOpsSyncParams) error {
@@ -208,6 +209,7 @@ func (q *Queries) CreateGitOpsSync(ctx context.Context, arg CreateGitOpsSyncPara
 		arg.DiscoverInclude,
 		arg.DiscoverExclude,
 		arg.DiscoverPrune,
+		arg.InjectCommitEnv,
 	)
 	return err
 }
@@ -282,7 +284,7 @@ func (q *Queries) GetGitOpsComposePath(ctx context.Context, id string) (string, 
 }
 
 const getGitOpsSync = `-- name: GetGitOpsSync :one
-SELECT id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, last_backup_snapshot, pending_redeploy, compose_override_path, env_content, redeploy_policy, managed_hashes, deployed_services, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune FROM gitops_syncs WHERE id = $1
+SELECT id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, last_backup_snapshot, pending_redeploy, compose_override_path, env_content, redeploy_policy, managed_hashes, deployed_services, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune, inject_commit_env FROM gitops_syncs WHERE id = $1
 `
 
 func (q *Queries) GetGitOpsSync(ctx context.Context, id string) (GitOpsSync, error) {
@@ -346,6 +348,7 @@ func (q *Queries) GetGitOpsSync(ctx context.Context, id string) (GitOpsSync, err
 		&i.DiscoverInclude,
 		&i.DiscoverExclude,
 		&i.DiscoverPrune,
+		&i.InjectCommitEnv,
 	)
 	return i, err
 }
@@ -368,7 +371,7 @@ func (q *Queries) GetGitOpsSyncEnv(ctx context.Context, id string) (GetGitOpsSyn
 }
 
 const getGitOpsSyncForUpdate = `-- name: GetGitOpsSyncForUpdate :one
-SELECT id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, last_backup_snapshot, pending_redeploy, compose_override_path, env_content, redeploy_policy, managed_hashes, deployed_services, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune FROM gitops_syncs WHERE id = $1 FOR UPDATE
+SELECT id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, last_backup_snapshot, pending_redeploy, compose_override_path, env_content, redeploy_policy, managed_hashes, deployed_services, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune, inject_commit_env FROM gitops_syncs WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetGitOpsSyncForUpdate(ctx context.Context, id string) (GitOpsSync, error) {
@@ -432,12 +435,13 @@ func (q *Queries) GetGitOpsSyncForUpdate(ctx context.Context, id string) (GitOps
 		&i.DiscoverInclude,
 		&i.DiscoverExclude,
 		&i.DiscoverPrune,
+		&i.InjectCommitEnv,
 	)
 	return i, err
 }
 
 const getProjectGitOpsSync = `-- name: GetProjectGitOpsSync :one
-SELECT id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, last_backup_snapshot, pending_redeploy, compose_override_path, env_content, redeploy_policy, managed_hashes, deployed_services, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune FROM gitops_syncs WHERE project_id = $1 ORDER BY id LIMIT 1
+SELECT id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, last_backup_snapshot, pending_redeploy, compose_override_path, env_content, redeploy_policy, managed_hashes, deployed_services, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune, inject_commit_env FROM gitops_syncs WHERE project_id = $1 ORDER BY id LIMIT 1
 `
 
 func (q *Queries) GetProjectGitOpsSync(ctx context.Context, projectID *string) (GitOpsSync, error) {
@@ -501,6 +505,7 @@ func (q *Queries) GetProjectGitOpsSync(ctx context.Context, projectID *string) (
 		&i.DiscoverInclude,
 		&i.DiscoverExclude,
 		&i.DiscoverPrune,
+		&i.InjectCommitEnv,
 	)
 	return i, err
 }
@@ -575,7 +580,7 @@ func (q *Queries) ListAutoSyncJobs(ctx context.Context) ([]ListAutoSyncJobsRow, 
 }
 
 const listDirectoryGitOpsSyncs = `-- name: ListDirectoryGitOpsSyncs :many
-SELECT id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, last_backup_snapshot, pending_redeploy, compose_override_path, env_content, redeploy_policy, managed_hashes, deployed_services, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune FROM gitops_syncs WHERE sync_directory = TRUE AND mode <> 'discover'
+SELECT id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, last_backup_snapshot, pending_redeploy, compose_override_path, env_content, redeploy_policy, managed_hashes, deployed_services, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune, inject_commit_env FROM gitops_syncs WHERE sync_directory = TRUE AND mode <> 'discover'
 `
 
 func (q *Queries) ListDirectoryGitOpsSyncs(ctx context.Context) ([]GitOpsSync, error) {
@@ -645,6 +650,7 @@ func (q *Queries) ListDirectoryGitOpsSyncs(ctx context.Context) ([]GitOpsSync, e
 			&i.DiscoverInclude,
 			&i.DiscoverExclude,
 			&i.DiscoverPrune,
+			&i.InjectCommitEnv,
 		); err != nil {
 			return nil, err
 		}
@@ -660,7 +666,7 @@ func (q *Queries) ListDirectoryGitOpsSyncs(ctx context.Context) ([]GitOpsSync, e
 }
 
 const listDiscoverableGitOpsSyncs = `-- name: ListDiscoverableGitOpsSyncs :many
-SELECT id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, last_backup_snapshot, pending_redeploy, compose_override_path, env_content, redeploy_policy, managed_hashes, deployed_services, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune FROM gitops_syncs
+SELECT id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, last_backup_snapshot, pending_redeploy, compose_override_path, env_content, redeploy_policy, managed_hashes, deployed_services, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune, inject_commit_env FROM gitops_syncs
 WHERE environment_id = $1 AND (parent_sync_id = $2 OR (repository_id = $3 AND branch = $4))
 `
 
@@ -743,6 +749,7 @@ func (q *Queries) ListDiscoverableGitOpsSyncs(ctx context.Context, arg ListDisco
 			&i.DiscoverInclude,
 			&i.DiscoverExclude,
 			&i.DiscoverPrune,
+			&i.InjectCommitEnv,
 		); err != nil {
 			return nil, err
 		}
@@ -790,7 +797,7 @@ func (q *Queries) ListDiscoveredComposePaths(ctx context.Context, parentSyncID *
 }
 
 const listDiscoveredGitOpsSyncs = `-- name: ListDiscoveredGitOpsSyncs :many
-SELECT id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, last_backup_snapshot, pending_redeploy, compose_override_path, env_content, redeploy_policy, managed_hashes, deployed_services, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune FROM gitops_syncs WHERE parent_sync_id = $1
+SELECT id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, last_backup_snapshot, pending_redeploy, compose_override_path, env_content, redeploy_policy, managed_hashes, deployed_services, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune, inject_commit_env FROM gitops_syncs WHERE parent_sync_id = $1
 `
 
 func (q *Queries) ListDiscoveredGitOpsSyncs(ctx context.Context, parentSyncID *string) ([]GitOpsSync, error) {
@@ -860,6 +867,7 @@ func (q *Queries) ListDiscoveredGitOpsSyncs(ctx context.Context, parentSyncID *s
 			&i.DiscoverInclude,
 			&i.DiscoverExclude,
 			&i.DiscoverPrune,
+			&i.InjectCommitEnv,
 		); err != nil {
 			return nil, err
 		}
@@ -1020,7 +1028,7 @@ func (q *Queries) ListGitOpsSyncSources(ctx context.Context, ids IDs) ([]ListGit
 }
 
 const listGitOpsSyncs = `-- name: ListGitOpsSyncs :many
-SELECT id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, pending_redeploy, compose_override_path, env_content, redeploy_policy, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune FROM gitops_syncs
+SELECT id, name, repository_id, branch, compose_path, project_name, project_id, auto_sync, sync_interval, last_sync_at, last_sync_status, last_sync_error, last_sync_commit, environment_id, created_at, updated_at, sync_directory, synced_files, max_sync_files, max_sync_total_size, max_sync_binary_size, target_type, pre_deploy_script_path, pre_deploy_runner_image, pre_deploy_env, pre_deploy_extra_mounts, pre_deploy_timeout_sec, pre_deploy_network_mode, pre_deploy_last_run_at, pre_deploy_last_run_status, pre_deploy_last_run_output, pull_image_after_sync, redeploy_after_sync, mode, backup_directory, backup_paths, backup_on_save, backup_pending, backup_pending_since, backup_conflict, backup_failure_reason, last_backup_at, pending_redeploy, compose_override_path, env_content, redeploy_policy, drift, commit_message, applied_env_content, parent_sync_id, discover_path, discover_include, discover_exclude, discover_prune, inject_commit_env FROM gitops_syncs
 WHERE environment_id = $1
   AND (CAST($2 AS JSON) IS NULL OR id IN (SELECT key FROM json_each($2)) OR project_id IN (SELECT key FROM json_each($3)))
   AND (CAST($4 AS TEXT) IS NULL OR name LIKE $4 OR branch LIKE $4 OR compose_path LIKE $4 OR backup_directory LIKE $4 OR discover_path LIKE $4)
@@ -1112,6 +1120,7 @@ type ListGitOpsSyncsRow struct {
 	DiscoverInclude        StringSlice
 	DiscoverExclude        StringSlice
 	DiscoverPrune          bool
+	InjectCommitEnv        bool
 }
 
 func (q *Queries) ListGitOpsSyncs(ctx context.Context, arg ListGitOpsSyncsParams) ([]ListGitOpsSyncsRow, error) {
@@ -1192,6 +1201,7 @@ func (q *Queries) ListGitOpsSyncs(ctx context.Context, arg ListGitOpsSyncsParams
 			&i.DiscoverInclude,
 			&i.DiscoverExclude,
 			&i.DiscoverPrune,
+			&i.InjectCommitEnv,
 		); err != nil {
 			return nil, err
 		}
@@ -1653,25 +1663,26 @@ SET name = COALESCE($1, name),
   max_sync_binary_size = COALESCE($16, max_sync_binary_size),
   discover_path = COALESCE($17, discover_path),
   discover_prune = COALESCE($18, discover_prune),
-  pre_deploy_timeout_sec = COALESCE(CAST($19 AS BIGINT), pre_deploy_timeout_sec),
-  pre_deploy_network_mode = COALESCE($20, pre_deploy_network_mode),
-  backup_on_save = COALESCE($21, backup_on_save),
-  commit_message = COALESCE($22, commit_message),
-  last_sync_status = COALESCE($23, last_sync_status),
-  env_content = CASE WHEN CAST($24 AS BOOLEAN) THEN $25 ELSE env_content END,
-  discover_include = CASE WHEN CAST($26 AS BOOLEAN) THEN $27 ELSE discover_include END,
-  discover_exclude = CASE WHEN CAST($28 AS BOOLEAN) THEN $29 ELSE discover_exclude END,
-  pre_deploy_script_path = CASE WHEN CAST($30 AS BOOLEAN) THEN $31 ELSE pre_deploy_script_path END,
-  pre_deploy_runner_image = CASE WHEN CAST($32 AS BOOLEAN) THEN $33 ELSE pre_deploy_runner_image END,
-  pre_deploy_env = CASE WHEN CAST($34 AS BOOLEAN) THEN $35 ELSE pre_deploy_env END,
-  pre_deploy_extra_mounts = CASE WHEN CAST($36 AS BOOLEAN) THEN $37 ELSE pre_deploy_extra_mounts END,
-  backup_paths = CASE WHEN CAST($38 AS BOOLEAN) THEN $39 ELSE backup_paths END,
-  pending_redeploy = CASE WHEN CAST($40 AS BOOLEAN) THEN FALSE ELSE pending_redeploy END,
-  last_backup_snapshot = CASE WHEN CAST($41 AS BOOLEAN) THEN NULL ELSE last_backup_snapshot END,
-  backup_conflict = CASE WHEN CAST($42 AS BOOLEAN) THEN FALSE ELSE backup_conflict END,
-  backup_failure_reason = CASE WHEN CAST($42 AS BOOLEAN) THEN NULL ELSE backup_failure_reason END,
-  updated_at = $43
-WHERE id = $44
+  inject_commit_env = COALESCE($19, inject_commit_env),
+  pre_deploy_timeout_sec = COALESCE(CAST($20 AS BIGINT), pre_deploy_timeout_sec),
+  pre_deploy_network_mode = COALESCE($21, pre_deploy_network_mode),
+  backup_on_save = COALESCE($22, backup_on_save),
+  commit_message = COALESCE($23, commit_message),
+  last_sync_status = COALESCE($24, last_sync_status),
+  env_content = CASE WHEN CAST($25 AS BOOLEAN) THEN $26 ELSE env_content END,
+  discover_include = CASE WHEN CAST($27 AS BOOLEAN) THEN $28 ELSE discover_include END,
+  discover_exclude = CASE WHEN CAST($29 AS BOOLEAN) THEN $30 ELSE discover_exclude END,
+  pre_deploy_script_path = CASE WHEN CAST($31 AS BOOLEAN) THEN $32 ELSE pre_deploy_script_path END,
+  pre_deploy_runner_image = CASE WHEN CAST($33 AS BOOLEAN) THEN $34 ELSE pre_deploy_runner_image END,
+  pre_deploy_env = CASE WHEN CAST($35 AS BOOLEAN) THEN $36 ELSE pre_deploy_env END,
+  pre_deploy_extra_mounts = CASE WHEN CAST($37 AS BOOLEAN) THEN $38 ELSE pre_deploy_extra_mounts END,
+  backup_paths = CASE WHEN CAST($39 AS BOOLEAN) THEN $40 ELSE backup_paths END,
+  pending_redeploy = CASE WHEN CAST($41 AS BOOLEAN) THEN FALSE ELSE pending_redeploy END,
+  last_backup_snapshot = CASE WHEN CAST($42 AS BOOLEAN) THEN NULL ELSE last_backup_snapshot END,
+  backup_conflict = CASE WHEN CAST($43 AS BOOLEAN) THEN FALSE ELSE backup_conflict END,
+  backup_failure_reason = CASE WHEN CAST($43 AS BOOLEAN) THEN NULL ELSE backup_failure_reason END,
+  updated_at = $44
+WHERE id = $45
 `
 
 type UpdateGitOpsSyncParams struct {
@@ -1693,6 +1704,7 @@ type UpdateGitOpsSyncParams struct {
 	MaxSyncBinarySize       *int64
 	DiscoverPath            *string
 	DiscoverPrune           *bool
+	InjectCommitEnv         *bool
 	PreDeployTimeoutSec     *int64
 	PreDeployNetworkMode    *string
 	BackupOnSave            *bool
@@ -1741,6 +1753,7 @@ func (q *Queries) UpdateGitOpsSync(ctx context.Context, arg UpdateGitOpsSyncPara
 		arg.MaxSyncBinarySize,
 		arg.DiscoverPath,
 		arg.DiscoverPrune,
+		arg.InjectCommitEnv,
 		arg.PreDeployTimeoutSec,
 		arg.PreDeployNetworkMode,
 		arg.BackupOnSave,

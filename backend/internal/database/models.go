@@ -332,6 +332,7 @@ type GitOpsSync struct {
 	DiscoverInclude        StringSlice
 	DiscoverExclude        StringSlice
 	DiscoverPrune          bool
+	InjectCommitEnv        bool
 }
 
 type GitRepository struct {

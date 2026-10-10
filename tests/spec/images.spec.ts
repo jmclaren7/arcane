@@ -802,11 +802,9 @@ test.describe('Management', () => {
 			await expect(dialogHeading).toBeVisible();
 			await waitForDialogReady(page.getByRole('dialog'));
 
-			await page.getByRole('textbox', { name: 'Image Name *' }).fill('public.ecr.aws/docker/library/alpine');
+			await page.getByRole('textbox', { name: 'Image Name *' }).fill('mirror.gcr.io/library/alpine');
 			await page.getByRole('textbox', { name: 'Tag' }).fill('3.20');
-			await expect(page.getByRole('textbox', { name: 'Image Name *' })).toHaveValue(
-				'public.ecr.aws/docker/library/alpine'
-			);
+			await expect(page.getByRole('textbox', { name: 'Image Name *' })).toHaveValue('mirror.gcr.io/library/alpine');
 			await expect(page.getByRole('textbox', { name: 'Tag' })).toHaveValue('3.20');
 
 			await page.getByRole('button', { name: 'Pull', exact: true }).click();

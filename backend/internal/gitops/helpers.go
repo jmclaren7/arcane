@@ -148,6 +148,7 @@ func validateUpdateMode(syncRecord *project.GitOpsSync, change SyncUpdate) error
 			change.Request.SyncDirectory ||
 			change.Request.PullImageAfterSync ||
 			change.Request.RedeployAfterSync ||
+			change.Request.InjectCommitEnv ||
 			hasBackupDisallowedRedeployPolicy(change.Request, change.Submitted) ||
 			hasPreDeployConfig(change.Submitted)):
 		return common.Classify(common.ErrValidation, &types.FieldError{Field: "mode", Err: errors.New("deployment options cannot be set on a backup sync")})

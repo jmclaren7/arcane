@@ -269,6 +269,7 @@ func (s *ProjectService) EnsureGitOpsProjectLinked(ctx context.Context, gitOpsSy
 		PullImageAfterSync:     gitOpsSync.PullImageAfterSync,
 		RedeployAfterSync:      gitOpsSync.RedeployAfterSync,
 		RedeployPolicy:         gitOpsSync.RedeployPolicy,
+		InjectCommitEnv:        gitOpsSync.InjectCommitEnv,
 		Mode:                   gitOpsSync.Mode,
 		BackupDirectory:        gitOpsSync.BackupDirectory,
 		BackupPaths:            gitOpsSync.BackupPaths,

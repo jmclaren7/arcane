@@ -92,6 +92,7 @@ export interface GitOpsSync {
 	pullImageAfterSync: boolean;
 	redeployAfterSync: boolean;
 	redeployPolicy: GitOpsRedeployPolicy;
+	injectCommitEnv: boolean;
 	syncedFiles?: string;
 	maxSyncFiles: number;
 	maxSyncTotalSize: number;

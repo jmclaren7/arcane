@@ -43,6 +43,7 @@ export type GitOpsSyncWritable =
 	| 'pullImageAfterSync'
 	| 'redeployAfterSync'
 	| 'redeployPolicy'
+	| 'injectCommitEnv'
 	| 'maxSyncFiles'
 	| 'maxSyncTotalSize'
 	| 'maxSyncBinarySize'

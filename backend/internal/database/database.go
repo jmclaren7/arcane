@@ -182,6 +182,9 @@ func Initialize(ctx context.Context, databaseURL string, options MigrationOption
 	if metricsErr := reportPoolMetrics(writer); metricsErr != nil {
 		return nil, metricsErr
 	}
+	if repairErr := repairForkMigrationState(ctx, writer, provider); repairErr != nil {
+		return nil, fmt.Errorf("failed to repair fork migration state: %w", repairErr)
+	}
 	if migrationErr := migrateDatabase(ctx, writer, provider, options, latestMigrationVersion); migrationErr != nil {
 		slog.ErrorContext(ctx, "Failed to run migrations", "error", migrationErr)
 		return nil, fmt.Errorf("failed to run migrations: %w", migrationErr)

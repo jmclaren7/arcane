@@ -192,6 +192,9 @@ func Initialize(ctx context.Context, databaseURL string, options MigrationOption
 	if forkSchemaErr := ensureForkSchema(ctx, writer, provider); forkSchemaErr != nil {
 		return nil, fmt.Errorf("failed to apply fork schema: %w", forkSchemaErr)
 	}
+	if carryErr := carryForkIncludeModeSettings(ctx, writer, provider); carryErr != nil {
+		return nil, fmt.Errorf("failed to carry fork include-mode settings: %w", carryErr)
+	}
 	if readDSN != "" {
 		if readPoolErr := db.attachSQLiteReadPool(ctx, pool, readDSN); readPoolErr != nil {
 			return nil, readPoolErr

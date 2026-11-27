@@ -16,8 +16,32 @@ const (
 	forkInjectCommitEnvPostgreDDL = "ALTER TABLE gitops_syncs ADD COLUMN IF NOT EXISTS inject_commit_env BOOLEAN NOT NULL DEFAULT false"
 )
 
-// ensureForkSchema adds the fork's columns when they are missing.
+// migrateForkDatabase wraps upstream's Goose run with the fork's database work:
+// the change #8 repair before it, the fork schema after it. One call keeps
+// Initialize within its complexity budget.
+func migrateForkDatabase(ctx context.Context, db *sql.DB, dbProvider string, options MigrationOptions) error {
+	if err := repairForkMigrationState(ctx, db, dbProvider); err != nil {
+		return fmt.Errorf("failed to repair fork migration state: %w", err)
+	}
+	if err := migrateDatabase(ctx, db, dbProvider, options, latestMigrationVersion); err != nil {
+		return err
+	}
+	if err := ensureForkSchema(ctx, db, dbProvider); err != nil {
+		return fmt.Errorf("failed to apply fork schema: %w", err)
+	}
+	return nil
+}
+
+// ensureForkSchema adds the fork's columns when they are missing and carries
+// over settings the fork retired.
 func ensureForkSchema(ctx context.Context, db *sql.DB, dbProvider string) error {
+	if err := ensureInjectCommitEnvColumn(ctx, db, dbProvider); err != nil {
+		return err
+	}
+	return carryForkIncludeModeSettings(ctx, db, dbProvider)
+}
+
+func ensureInjectCommitEnvColumn(ctx context.Context, db *sql.DB, dbProvider string) error {
 	if dbProvider == dbProviderPostgres {
 		if _, err := db.ExecContext(ctx, forkInjectCommitEnvPostgreDDL); err != nil {
 			return fmt.Errorf("failed to add %s.%s: %w", forkGitOpsSyncsTable, forkInjectCommitEnvColumn, err)

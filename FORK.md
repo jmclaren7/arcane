@@ -14,11 +14,10 @@ work outside upstream's environment (changes #3, #9); **documentation**
 describing the fork itself and filling gaps in the contributor setup docs (#1,
 #2); and a small set of **behavioural fixes, UI refinements and small
 self-contained features** that are genuinely upstreamable but haven't been
-submitted or merged yet (#4–#7, #10–#12) — plus one piece of fork-only debt, the
-migration-renumbering startup repair (#8). One of those entries also carries
-compatibility work that exists only because the fork changed shared behaviour
-upstream later built on: change #12 keeps upstream's own auto-update status
-readers aware of include mode. The fork deliberately carries no
+submitted or merged yet (#4–#7, #10, #11) — plus two pieces of fork-only
+debt: the migration-renumbering startup repair (#8) and a one-time carry-over
+of the retired include-mode settings into upstream's own mode settings (#13).
+The fork deliberately carries no
 divergent architecture and nothing that couldn't be offered upstream as-is —
 every rebase resolves conflicts in
 favour of upstream unless the entry below marks the fork side as intentional,
@@ -101,6 +100,16 @@ When you rebase, work through every entry below. For each one:
    `actor-test-unused.francis.db` files in several `backend/internal/*`
    package directories; delete them, never `git add -A` them (one slipped into
    two fork commits during this rebase and had to be squashed back out).
+   **Since the `96b25010c` rebase:** upstream's `database.Initialize` sits at
+   the `gocognit` limit (45), so every fork hook line added there fails
+   `golangci-lint`. The fork's database work goes through the single
+   `migrateForkDatabase` call (see #8); add new steps inside it, never beside
+   it. Tooling that worked in a Node 22 container without the official `vp`
+   installer: `pnpm install --frozen-lockfile` puts `vp` in
+   `node_modules/.bin` (build, check, lint and `vp fmt` all ran fine on Node
+   22), and `pip install rust-just` in a scratch venv supplies `just` for
+   `just format all` / `just lint all` and for the pre-commit hook that
+   `pnpm install`'s `vp config` turns on (it runs `just format go --check`).
 4. Keep this file in sync: update the "Last rebased onto" marker, and move
    entries between the "Active" and "Superseded" sections as upstream evolves.
 5. **Publish through the workflow, never by pushing `main` directly.** Once
@@ -113,91 +122,85 @@ When you rebase, work through every entry below. For each one:
    the owner publishes it later with the workflow's manual run (source
    `rebase-attempt`) or by pushing that tip to `publish-to-main`.
 
-> **Last rebased onto upstream:** `204ad2faa` (`204ad2faa80a78cc62689c399f1da46d31a7c23d`)
-> — _fix: add missing bulk image pull and project destroy actions (#4914)_, on
-> 2026-11-20.
-> _(Previously `94a2625b3`, 2026-11-13. Earlier rebase narratives live in this
-> file's history, e.g. `git show c91c6dd8f:FORK.md` for the `94a2625b3` one.)_
+> **Last rebased onto upstream:** `96b25010c` (`96b25010c538d372e4a934bbb6e377da0fcfb879`)
+> — _chore: cleanup moby import aliases_, on 2026-11-27.
+> _(Previously `204ad2faa`, 2026-11-20. Earlier rebase narratives live in this
+> file's history, e.g. `git show 31523ebd6:FORK.md` for the `204ad2faa` one.)_
 >
-> This rebase carried **100 upstream commits** (releases 3.0.0 → 3.1.1).
-> Themes: a new **`bidirectional` GitOps sync mode** (pull and push, with the
-> sync table, form and project page all branching on it) and pulling Git backup
-> changes into linked projects (`307e0d68d`, which added a `pull *PullRequest`
-> parameter to `syncProjectDirectory`); Playwright E2E moved onto the
-> **vite-plus test runner** (`26cefebba`: `vp -C tests test run`,
-> `E2E_BASE_URL`, `playwright/package.json`, `test_projects` matrix column);
-> new **Crowdin upload/download workflows** (`79c61a2b6`); LDAP login, project
-> copy/move between environments, vulnerability-gated image updates, agent
-> readiness leases, migrations `00114`–`00117`; plus dependency and Crowdin
-> churn.
+> This rebase carried **82 upstream commits** (release 3.2.0). Themes: RBAC
+> user groups, resource-level permissions and OIDC/LDAP group mappings
+> (migrations `00124`–`00126`); a shared backup engine for projects, volumes
+> and Arcane itself with per-project schedules (`00118`–`00123`); an
+> **opt-in (include) mode for auto-update and auto-heal** (`32c86e0c6`);
+> GitOps runs skipped when the remote branch is unchanged (`c48653c09`); a
+> manager that can run without its own Docker; many perf fixes; dependency and
+> Crowdin churn. Workflows only moved action pins.
 >
-> **Outcome: all twelve entries stay active, none superseded; one new fork
-> change (Crowdin gating, folded into #3).** Conflicts and resolutions:
+> **Outcome: #12 superseded; eleven entries stay active; one new fork-debt
+> entry (#13).** Conflicts and resolutions:
 >
-> 1. **#3 `ci.yml`** — upstream's runner rewrite of the E2E job conflicted with
->    the fork's runner/prefetch hunks. Took upstream's new run step, matrix
->    rename and pins, kept `ubuntu-latest`, the change-#9 retrying prefetch (its
->    version probe now reads `playwright/package.json`, as upstream's does) and
->    the deletion of `cli-e2e-tests`. Upstream also dropped the
->    `if: github.head_ref != 'l10n_crowdin'` guard; the fork follows.
-> 2. **#3 new: Crowdin workflows gated.** `crowdin-upload.yml` runs on a push to
->    `main` touching `frontend/messages/en.json` (fork changes do) and
->    `crowdin-download.yml` on a weekly schedule; both need depot runners and
->    upstream's Crowdin secrets. Each job now carries
->    `if: github.repository == 'getarcaneapp/arcane'` (upstream's own guard in
->    `release.yml`). Separate commit.
-> 3. **#1 README** — upstream added a `> [!NOTE]` v3 notice at the top; the fork
->    banner goes first, then upstream's NOTE and IMPORTANT notices.
-> 4. **#4 sync table** — upstream's bidirectional mode replaced
->    `canRunBackup`/`isBackup` gating with `canRunPush`/`pushesToGit` and added
->    `successMessage(sync, message)`. Re-applied `syncingIds` in both action rows
->    and the status column (spinner ahead of upstream's `pushesToGit` badge); the
->    success toast now uses `successMessage`, adding the server message as a
->    description except for bidirectional (whose title already is the message).
-> 5. **#7 commit injection** — `syncProjectDirectory` now takes both upstream's
->    `pull` and the fork's `commitHash`. The new pull path (backup/bidirectional
->    pulls) passes `""`, so it never injects; the deploy `SyncDirectory` path
->    passes `source.commitHash` as before. The form's "Inject commit" switch is
->    hidden in bidirectional mode, because upstream's
->    `buildBidirectionalPayload` never submits it. **Flagged:** the backend
->    still accepts `injectCommitEnv: true` on a bidirectional sync (it only
->    rejects it on backup); it is stored but has no effect. Decide whether to
->    reject it in validation or support injection for bidirectional pulls.
-> 6. **#9** — one nginx conflict in `tests/spec/projects.spec.ts` (upstream
->    reformatted the service-port spec); re-grep shows all six pull sites on the
->    mirror and `TEST_IMAGE_REFS.nginx` still deliberately on ECR.
-> 7. **#11 detach** — project page: upstream replaced `isGitOpsManaged` with
->    `gitOwnsFiles`/`gitSyncsBothWays`; the fork's `canDetachFromGit` sits beside
->    them and the button stays in the `gitOwnsFiles` (deploy) banner only, so
->    bidirectional projects get no "Convert" button. **Flagged** for a decision
->    on whether detach should be offered for bidirectional syncs. Test files
->    were add/add conflicts at EOF; both sides kept.
-> 8. **#12 auto-heal** — upstream added a hook/job-run label skip in
->    `filterCandidates`; kept it and swapped the fork's
->    `containerFilter.excludes` in for the map lookup. Re-greps clean: only
->    `container_filter.go` calls `ExcludedContainerNameSet` /
->    `ContainerNameExcluded`, `UpdaterService.ExcludedContainers` is still the
->    only `SettingsProvider` port, no new reader of either CSV.
-> 9. **#8** — upstream's `00095` body unchanged; no new migration rebuilds
->    `gitops_syncs` (`00114`–`00117` checked).
-> 10. #2, #5, #6, #10 replayed clean; their redundancy checks still hold
->     (upstream's copy button still renders the `isSecure` tooltip fallback,
->     its apikey lines still WARN).
+> 1. **#12 include mode — superseded by `32c86e0c6`.** Upstream shipped the
+>    same design: `autoUpdateMode`/`autoHealMode` select settings
+>    (`exclude`|`include`) reinterpreting the existing `*ExcludedContainers`
+>    CSVs, `ContainerSelection.Allows` as the single inversion point,
+>    `UpdaterService.ExcludedContainers` materializing the inverse for the
+>    engine port, the per-container toggle inverted in include mode, and an
+>    automations-tab UI. The fork commit conflicted in four files and was
+>    skipped. See "Superseded / now upstream".
+> 2. **#13 new: settings carry-over.** The fork stored include mode as boolean
+>    `autoUpdateIncludeMode`/`autoHealIncludeMode` rows, which upstream's
+>    settings service prunes as unknown keys at startup. Without a carry-over a
+>    lab instance with include mode on would come up in exclude mode with its
+>    allowlist read as a denylist — updating and healing exactly the containers
+>    it was meant to leave alone. `fork_settings.go` converts `true` into
+>    `autoUpdateMode`/`autoHealMode = include` before the prune.
+> 3. **#7 `UpdateSync`** — upstream's `c48653c09` gave the update-field table a
+>    `current` column feeding a `changed` list that forces a re-sync on config
+>    change. The fork's `injectCommitEnv` row now carries
+>    `current: syncRecord.InjectCommitEnv`, so toggling injection re-syncs even
+>    when the branch has not moved (otherwise the toggle would wait for the
+>    next commit). A clean-replay break also surfaced in `env_test.go`:
+>    upstream's `e93232a24` added a `lookup EnvMap` parameter to
+>    `BuildEffectiveEnvContent`; the fork test now passes `nil`.
+> 4. **#11 detach** — project page icon import (upstream added
+>    `BackupIcon`/`DownloadIcon`, fork adds `EditIcon`; union kept) and an
+>    add/add test conflict at EOF in `project/service_test.go` (both kept; the
+>    first resolution lost a closing brace that only `go build` caught).
+> 5. **#7/#8 hooks** — no textual conflict, but `golangci-lint`'s `gocognit`
+>    flagged `database.Initialize` (47 > 45) once upstream's new code met the
+>    fork's two hook lines. Both moved behind one `migrateForkDatabase` call
+>    (fork commit "run the fork's database hooks in one call").
+> 6. **#3** — upstream's `ci.yml` pin bump (`taiki-e/install-action` v2.90.8)
+>    replayed cleanly. `build-next-images.yml` had drifted to tag pins
+>    (`actions/checkout@v7.0.0`, `docker/login-action@v4.4.0`) even though this
+>    file claimed digests; it now uses upstream's digests (`checkout` v7.0.1
+>    `3d3c42e5…`, `login-action` v4.8.0 `8aa5831f…`). Crowdin guards intact.
+> 7. #1, #2, #4, #5, #6, #8, #9, #10 replayed clean. Re-checks: upstream's
+>    sync table still toasts success on any 2xx with a single
+>    `isLoading.syncing`; its copy button still renders the `isSecure`
+>    fallback; the apikey admin lines still WARN; all six nginx pull sites are
+>    on the mirror and `TEST_IMAGE_REFS.nginx` stays on ECR; `00095` is
+>    unchanged and no new migration rebuilds `gitops_syncs`. Upstream's
+>    sync-table "Disconnect" (deletes a backup/bidirectional sync) predates
+>    `204ad2faa` and does not cover #11's deploy-mode detach.
 >
-> **Undocumented changes:** none — every file the previous fork diff touched is
-> named by an entry.
+> **Still open from the previous rebase:** #7's `injectCommitEnv: true` is
+> still accepted (and inert) on a bidirectional sync, and #11 still offers no
+> detach for bidirectional syncs.
+>
+> **Undocumented changes:** none — every file in the fork diff is named by an
+> entry.
 >
 > Verified post-rebase: `go build`/`go vet -tags exclude_frontend ./...`
 > (backend) and `go build`/`go vet` (cli, types) clean; the full
 > `go test -tags exclude_frontend ./...` in `backend/` passes (131 packages, 0
 > failures, `GITHUB_TOKEN` unset), `go test ./...` passes in `cli` and `types`;
 > `golangci-lint` 2.15.0 (built with go1.27.4) reports 0 issues in `backend`,
-> `cli` and `types`, and `golangci-lint fmt --diff` is clean;
-> `vp -C frontend run build`, `vp -C frontend run check` (0 errors, 0 warnings),
-> `vp -C frontend run lint` and `vp fmt --check .` pass. E2E was not run (no
-> Docker daemon in the rebase container). Tooling note: the container ships
-> Node 22, so `vp` was installed with the official installer
-> (`VP_VERSION=1.7.0 VP_NODE_MANAGER=yes`), which supplies Node 26.
+> `cli` and `types`; `just format all` changed nothing and `just lint all`
+> passes; `vp -C frontend run build`, `vp -C frontend run check` (0 errors, 0
+> warnings), `vp -C frontend run lint` and `vp fmt --check .` pass. E2E was not
+> run (no Docker daemon in the rebase container), and the #13 carry-over was
+> exercised by its SQLite unit test only — Postgres was not available.
 
 ---
 
@@ -590,6 +593,12 @@ When you rebase, work through every entry below. For each one:
   **Open question:** backend validation still accepts the flag on a
   bidirectional sync, where it is stored but inert.
 
+- **At the `96b25010c` rebase** `UpdateSync`'s field table gained upstream's
+  `current` column (`c48653c09`: a changed field forces a re-sync even on an
+  unchanged branch); the `injectCommitEnv` row carries
+  `current: syncRecord.InjectCommitEnv` so a toggle reaches the containers
+  without waiting for a commit. `ensureForkSchema` now also runs #13.
+
 ### 8. One-time repair for databases migrated by a fork build that recorded the fork migration as Goose `95`
 
 - **Files:** `backend/internal/database/fork_migration_repair.go`,
@@ -630,6 +639,12 @@ When you rebase, work through every entry below. For each one:
 - **Previous design (removed at the `94a2625b3` rebase):** a ~1300-line,
   nine-era repair (fork migration recorded as 69, 71, 73, 74, 77, 85, 88, 90 or 94) that replayed the upstream SQL migrations each renumbering skipped. It
   lives on in `git show 09506642d:backend/internal/database/fork_migration_repair.go`.
+
+- **At the `96b25010c` rebase** the hook line moved: `repairForkMigrationState`,
+  upstream's `migrateDatabase` and `ensureForkSchema` now run in order inside
+  `migrateForkDatabase` (`fork_schema.go`), which replaces upstream's
+  `migrateDatabase` call in `Initialize`. That is the only fork line in
+  `database.go`; it keeps `Initialize` under `gocognit`'s limit.
 
 ### 9. E2E test images pulled from a mirror, with retries
 
@@ -895,191 +910,25 @@ When you rebase, work through every entry below. For each one:
   `gitOwnsFiles` banner, so bidirectional projects have no convert action.
   **Open question:** whether to offer detach for bidirectional syncs.
 
-### 12. Include-mode switch for automation container lists
+### 13. Carry the retired include-mode settings into upstream's mode settings
 
-- **Files:** `backend/internal/settings/container_filter.go`,
-  `backend/internal/settings/container_filter_test.go`,
-  `backend/internal/settings/model.go`,
-  `backend/internal/settings/service.go`,
-  `backend/internal/settings/service_test.go`,
-  `backend/internal/updater/service.go`,
-  `backend/internal/container/service.go`,
-  `backend/internal/dashboard/service.go`,
-  `backend/pkg/scheduler/auto_heal_job.go`,
-  `backend/pkg/scheduler/auto_heal_job_test.go`,
-  `backend/internal/bootstrap/jobs_bootstrap.go`,
-  `backend/internal/config/schema/schema.go`,
-  `backend/internal/config/schema/schema_test.go`,
-  `types/settings/settings.go`,
-  `frontend/src/routes/(app)/environments/[id]/components/jobs-tab.svelte`,
-  `frontend/src/routes/(app)/environments/[id]/components/environment-form-schema.ts`,
-  `frontend/src/routes/(app)/environments/[id]/+page.svelte`,
-  `frontend/src/lib/types/settings.ts`,
-  `frontend/messages/en.json`
-- **What:** Every environment automation that carries an "Excluded Containers"
-  list — auto-update and auto-heal, on the environment Jobs tab — gets an
-  "Include mode" switch (new boolean settings `autoUpdateIncludeMode` and
-  `autoHealIncludeMode`, both defaulting to `false`) that inverts the list
-  into "Include Containers": only the listed containers are affected by the
-  automation and every other container is excluded. The names stay in the
-  existing `autoUpdateExcludedContainers` / `autoHealExcludedContainers` CSVs;
-  the mode only changes how the list is interpreted, so there is no migration
-  and existing installs behave exactly as before. The Jobs-tab card flips its
-  heading and description with the mode, and the resolved `autoUpdateEnabled`
-  the backend reports for containers, container summaries and the dashboard
-  follows it, so every surface that shows the ignored/enabled state does too.
-- **Why:** In a lab where only a handful of containers should auto-update or
-  auto-heal, an exclusion list has to be re-edited every time a container is
-  added; include mode expresses "only these" directly as an allowlist.
-- **Re-apply notes:** **The inversion lives in exactly one place:**
-  `settings.ContainerAutoUpdateFilter`
-  (`backend/internal/settings/container_filter.go`), reached through
-  `SettingsService.ContainerAutoUpdateFilter`, which reads the list and the
-  mode together so the two cannot drift apart at a call site. Add a consumer
-  by calling that, never by parsing the CSV again.
-  **It had to move at the `1cb757731` rebase.** Upstream's `636ba0950`
-  relocated `backend/pkg/dockerutil` into the external
-  `go.getarcane.app/docker` module (imported as `docker`), which a fork cannot
-  extend, so the filter can no longer sit beside the
-  `ExcludedContainerNameSet` / `ContainerNameExcluded` helpers it wraps. The
-  settings domain is the right new owner: it owns the setting, every consumer
-  already holds a settings service, and auto-heal keeps its own parse so no
-  `pkg/` package needs to import `internal/`. If upstream moves those two
-  helpers again, only this one file follows them.
-  **At the `919bd842e` rebase the updater half moved onto upstream's new
-  Docker boundary.** `fd742f3ee` _(refactor: rework the Docker boundary, image
-  ownership, and other logic (#4484))_ replaced the updater service's direct
-  `s.DockerClient(ctx)` calls with `s.deps.Docker.Call(ctx, func(ctx, *client.Client) (T, error))`,
-  so `collectUsedImagesFromContainers` conflicted: upstream's side had the new
-  `Call` wrapper and `docker.ExcludedContainerNameSet(…)` inline, the fork's
-  had the old client plus `ContainerAutoUpdateFilter`. Resolution is upstream's
-  boundary with the fork's filter — fetch `updateFilter` into a local, then
-  take upstream's `Call`. `UpdaterService.ExcludedContainers` was moved onto
-  `Docker.Call` in the same spirit even though `DockerClient` still exists
-  (it is upstream's `updater.DockerClientProvider` implementation and only
-  wraps `GetClient`); keep the port method itself, the engine needs it.
-  **At the `a509628d4` rebase every backend consumer had to be re-derived onto
-  upstream's composite literals.** `d2b4166` rebuilt `GetContainerDetails` and
-  `BuildSummaries` around `containertypes.Details{ //exhaustruct:enforce }` /
-  `Summary{ … }` literals that resolve `AutoUpdateEnabled` inline from
-  `docker.ContainerNameExcluded(…, docker.ExcludedContainerNameSet(…))`, so the
-  filter is now fetched into a local above each literal and the literal's own
-  field reads `!autoUpdateFilter.Excludes(…)`. The same sweep **dropped DI nil
-  checks** throughout, so the fork's `if s.settingsService != nil` /
-  `if s.deps.Settings != nil` / `if s.deps.Docker == nil` guards went with
-  them, and `UpdaterService.ExcludedContainers` reaches Docker through
-  upstream's own `s.DockerClient(ctx)`. That is only safe because
-  `SettingsService.ContainerAutoUpdateFilter` keeps its **nil-receiver guard**
-  and returns a zero filter — do not "tidy" that away to match upstream's
-  style; it is what makes every caller-side guard removable.
-  The intent has one non-obvious constraint: the embedded
-  updater engine (`go.getarcane.app/updater`) only understands an _exclusion_
-  list through its `SettingsProvider.ExcludedContainers` port. In include mode
-  Arcane's implementation of that port (`UpdaterService.ExcludedContainers`)
-  materializes the inverse — the names of all Docker containers _not_ on the
-  include list — so the engine's apply/restart paths honor the mode without a
-  module change; drop the materialization if the engine ever grows a native
-  include mode. Arcane-internal filtering uses the filter directly: both
-  used-image collection paths in the updater service (direct containers and
-  Compose-project containers, or "include none" is not a true no-op — upstream
-  inlined the Compose one into `collectUsedImagesFromProjectsInternal` at the
-  `1cb757731` rebase, so the guard lives in that loop now), the
-  resolved `autoUpdateEnabled` on container details
-  (`internal/container/service.go`), container summaries (`BuildSummaries`, same
-  file) and the dashboard's fallback summaries
-  (`internal/dashboard/service.go`) — all three added by upstream's `aaac10a0d`
-  at the `89619a824` rebase — and `parseContainerFilterInternal` in the auto-heal
-  job, which keeps its own parse because auto-heal has its own list and mode.
-  **Any new upstream consumer of `autoUpdateExcludedContainers` has to be
-  made mode-aware the same way, or include mode silently inverts for it** —
-  and nothing in `git`, the build or the type-check catches it, so re-grep for
-  `autoUpdateExcludedContainers`, for `ExcludedContainerNameSet` /
-  `ContainerNameExcluded`, and for implementations of the updater
-  engine's `SettingsProvider` port on every rebase. This is the entry's main
-  maintenance cost and it has bitten at three rebases in a row. At
-  `919bd842e` the re-greps came back clean: the only
-  `ExcludedContainerNameSet` / `ContainerNameExcluded` callers are inside
-  `internal/settings/container_filter.go`, `UpdaterService.ExcludedContainers`
-  is still the only implementation of the port, and the one new
-  `autoUpdateExcludedContainers` reference — in
-  `internal/imageupdate/service_test.go` — is an upstream test asserting the
-  opposite of a consumer ("the UI exclusion governs installation only; it must
-  not reach the checker"), so there is nothing there to make mode-aware.
-  `SetContainerAutoUpdateExclusionInternal` — which backs the per-container
-  auto-update toggle and the Updates-page ignore action — inverts its
-  add/remove in include mode so "enable auto-update" always means "make this
-  container updatable" regardless of mode. Upstream's `6c227d02d` is orthogonal
-  and needs nothing: a manual update passes
-  `updater.Options{IgnoreSettingsExclusions: true}`, bypassing the list in both
-  modes. Semantics to preserve: include mode with an
-  empty list affects **no** containers (the list is the allowlist), and the
-  `com.getarcaneapp.arcane.updater=false` label still overrides the list in
-  both modes. A new setting key touches more places than the model struct:
-  defaults in the settings service, the `Update` DTO in
-  `types/settings/settings.go`, `overrideDocRules` and
-  `expectedSettingOverrideKeys` in the config schema (+test), and — for
-  auto-heal — the reschedule subscription key list in `jobs_bootstrap.go`.
-  The Jobs-tab switch is now the entry's **whole** frontend half. Until the
-  `89619a824` rebase the fork also computed the ignored state client-side
-  (`isAutoUpdateIgnored` with an `includeMode` parameter, threaded into the
-  Updates page, its container table and the container detail page); upstream's
-  `aaac10a0d` moved that resolution onto the server, so all of it was dropped in
-  favour of reading `container.autoUpdateEnabled` — see "Superseded / now
-  upstream". Do not re-introduce it.
-  **The Jobs-tab card gained an upstream neighbour at `919bd842e`.**
-  `c8fda2bd4` _(feat: add auto-update delay for new images (#4459))_ inserted
-  its own `auto-update-delay` block at the top of the `autoUpdateSettings`
-  snippet, directly above the excluded-containers `<Label>` the fork wraps in
-  a flex row with the include-mode `<Switch>`. That is a plain two-sided
-  conflict: keep upstream's delay block first, then the fork's mode-aware row
-  below it. The auto-heal half of the entry is untouched by this and merged
-  cleanly.
-  The Jobs-tab file was renamed `JobsTab.svelte` → `jobs-tab.svelte` at the
-  `1cb757731` rebase, and at `a509628d4` its container list moved off a
-  promise onto a TanStack query: the `{#await containersPromise then
-  containers}` wrappers around both include-mode counters became
-  `{#if containersQuery.isSuccess}` over a `containers` rune. A stale `#await`
-  merges without a conflict and only `svelte-check` catches it, so take the
-  surrounding block's data access verbatim, exactly as with `formInputs`.
-  The Jobs-tab half reads `formInputs` in six places; copy the surrounding
-  markup's access style **and its classes** rather than the fork's, because
-  upstream keeps changing both — `5df09ed4`/`2d0ac4a8` moved the form off Svelte
-  stores at the `41eae633` rebase, so the fork's
-  `$formInputs.autoUpdateIncludeMode.value`
-  reads replayed without a conflict and had to be rewritten to
-  `formInputs.autoUpdateIncludeMode.value` (`svelte-check` catches that), and at
-  `89619a824` upstream's new `shadcn/no-restyle` rule rejected the typography and
-  color classes on all four include-mode `<Label>`s (only
-  `pnpm -C frontend run lint` catches that).
-  Upstreamable as a self-contained feature. Verify with `go test
-  ./internal/settings/... ./internal/updater/... ./internal/container/...
-  ./internal/dashboard/... ./pkg/dockerutil/... ./pkg/scheduler/...
-  ./internal/config/...`, `pnpm -C frontend check` and
-  `pnpm -C frontend run lint`.
-- **Redundancy check:** Upstream's automation container lists are
-  exclusion-only with no inversion switch — **keep**. Drop if upstream ships
-  its own include/allowlist mode for these automations (watch for a rename of
-  the `*ExcludedContainers` settings or a mode/select setting beside them), or
-  if `go.getarcane.app/updater` grows a native include mode — then the
-  materialized inverse can go with it. Two of the fork's inversions were dropped
-  at the `89619a824` rebase because upstream stopped consulting the list in those
-  paths at all; check each consumer individually rather than the entry as a whole.
-- **At the `94a2625b3` rebase** the entry was re-homed: the auto-heal job is
-  now `backend/internal/scheduler/auto_heal_job.go` (+ `_test.go`) with
-  `autoHealContainerFilter` in the file's `type` block (`decorder`); setting
-  defaults moved from `DefaultSettingsConfig` literals to `default:"false"`
-  struct tags in `settings/model.go`; `GetStringSetting`/`GetBoolSetting` lost
-  their default argument; `SetContainerAutoUpdateExclusionInternal` is now
-  `SetContainerAutoUpdateExclusion`; the `types/settings` Update DTO is gone
-  (no fork edit needed); upstream **deleted** `internal/dashboard/service.go`,
-  so the dashboard fallback consumer disappeared with it; the kit module is
-  `kit.getarcane.app/docker`. Upstream's new `ignoreOptOuts` context flag
-  (manual updates bypass settings exclusions) gates the fork filter in both
-  used-image collection paths. The Jobs tab became
-  `frontend/src/lib/components/settings/environment/automations-tab.svelte`
-  (two `SettingsRow layout="switch"` rows, one above each container list, with
-  `lock`/`mixed` like their neighbours), plus the keys in
-  `environment-form-schema.ts` and `routes/(app)/settings/automations/+page.svelte`.
+- **Files:** `backend/internal/database/fork_settings.go`,
+  `backend/internal/database/fork_settings_test.go`; called from
+  `ensureForkSchema` in `backend/internal/database/fork_schema.go`.
+- **What:** After the Goose run, `carryForkIncludeModeSettings` rewrites a
+  `settings` row `autoUpdateIncludeMode`/`autoHealIncludeMode` whose value is
+  `true` into `autoUpdateMode`/`autoHealMode = include` (upsert), then deletes
+  both old rows, in one transaction. It is a no-op once they are gone.
+- **Why:** Superseded change #12 stored include mode in those boolean keys.
+  Upstream's settings service prunes unknown keys at startup, so without this a
+  lab instance that had include mode on would silently revert to exclude mode
+  and treat its allowlist as a denylist.
+- **Re-apply notes:** Fork debt. Runs inside the database init, before the
+  settings service starts and prunes. Upstream's names must still be
+  `autoUpdateMode`/`autoHealMode` with value `include`
+  (`settings.ContainerModeInclude`); re-check at each rebase.
+- **Delete the whole entry** (both files and the call in `ensureForkSchema`)
+  once every lab instance has started a build carrying it.
 
 ---
 
@@ -1088,6 +937,26 @@ When you rebase, work through every entry below. For each one:
 Changes the fork used to carry that upstream has since implemented
 independently. Each entry names the upstream change that replaced it. Do
 **not** re-introduce them:
+
+- **Include-mode switch for automation container lists** _(was Active #12:
+  `backend/internal/settings/container_filter.go` (+ test), settings model,
+  service and test, `updater/service.go`, `container/service.go`,
+  `scheduler/auto_heal_job.go` (+ test), `bootstrap/jobs_bootstrap.go`, config
+  schema (+ test), `automations-tab.svelte`, `environment-form-schema.ts`,
+  `routes/(app)/settings/automations/+page.svelte`, `lib/types/settings.ts`,
+  `en.json`)_ — **superseded by upstream `32c86e0c6`** _(feat: add opt-in mode
+  for auto-update and auto-heal (#4947))_. Upstream adds `autoUpdateMode` /
+  `autoHealMode` (`exclude`|`include`) over the same `*ExcludedContainers`
+  CSVs, resolves membership in one place (`ContainerSelection.Allows`),
+  materializes the inverse for the updater engine's `ExcludedContainers` port
+  exactly as the fork did, inverts the per-container toggle in include mode,
+  and reports `autoUpdateInclude` to the UI. One semantic difference: in
+  upstream's include mode a container labelled
+  `com.getarcaneapp.arcane.updater=true` (or `…auto-heal=true`) is included
+  even when unlisted, so "include with an empty list" is no longer a strict
+  no-op. The fork's stored booleans are migrated by #13. _Dropped at the
+  2026-11-27 rebase onto `96b25010c`; the fork commit was skipped during the
+  replay._
 
 - **Projects filesystem watcher skips Arcane's own scratch and snapshot
   directories** _(was part of Active #10: `backend/pkg/fswatch/watcher.go`)_ —

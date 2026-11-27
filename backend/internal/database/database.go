@@ -182,18 +182,9 @@ func Initialize(ctx context.Context, databaseURL string, options MigrationOption
 	if metricsErr := reportPoolMetrics(writer); metricsErr != nil {
 		return nil, metricsErr
 	}
-	if repairErr := repairForkMigrationState(ctx, writer, provider); repairErr != nil {
-		return nil, fmt.Errorf("failed to repair fork migration state: %w", repairErr)
-	}
-	if migrationErr := migrateDatabase(ctx, writer, provider, options, latestMigrationVersion); migrationErr != nil {
+	if migrationErr := migrateForkDatabase(ctx, writer, provider, options); migrationErr != nil {
 		slog.ErrorContext(ctx, "Failed to run migrations", "error", migrationErr)
 		return nil, fmt.Errorf("failed to run migrations: %w", migrationErr)
-	}
-	if forkSchemaErr := ensureForkSchema(ctx, writer, provider); forkSchemaErr != nil {
-		return nil, fmt.Errorf("failed to apply fork schema: %w", forkSchemaErr)
-	}
-	if carryErr := carryForkIncludeModeSettings(ctx, writer, provider); carryErr != nil {
-		return nil, fmt.Errorf("failed to carry fork include-mode settings: %w", carryErr)
 	}
 	if readDSN != "" {
 		if readPoolErr := db.attachSQLiteReadPool(ctx, pool, readDSN); readPoolErr != nil {

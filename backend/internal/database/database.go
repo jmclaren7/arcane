@@ -202,18 +202,9 @@ func Initialize(ctx context.Context, databaseURL string, options MigrationOption
 		sqlDB.SetConnMaxIdleTime(sqliteConnMaxIdleTime)
 	}
 	metrics.ReportDBStatsMetrics(sqlDB)
-	if repairErr := repairForkMigrationState(ctx, sqlDB, dbProvider); repairErr != nil {
-		return nil, fmt.Errorf("failed to repair fork migration state: %w", repairErr)
-	}
-	if migrationErr := migrateDatabase(ctx, sqlDB, dbProvider, options, latestMigrationVersion); migrationErr != nil {
+	if migrationErr := migrateForkDatabase(ctx, sqlDB, dbProvider, options); migrationErr != nil {
 		slog.ErrorContext(ctx, "Failed to run migrations", "error", migrationErr)
 		return nil, fmt.Errorf("failed to run migrations: %w", migrationErr)
-	}
-	if forkSchemaErr := ensureForkSchema(ctx, sqlDB, dbProvider); forkSchemaErr != nil {
-		return nil, fmt.Errorf("failed to apply fork schema: %w", forkSchemaErr)
-	}
-	if carryErr := carryForkIncludeModeSettings(ctx, sqlDB, dbProvider); carryErr != nil {
-		return nil, fmt.Errorf("failed to carry fork include-mode settings: %w", carryErr)
 	}
 	if readDSN == "" {
 		var pool *stmtCachePool

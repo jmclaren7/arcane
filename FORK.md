@@ -122,85 +122,79 @@ When you rebase, work through every entry below. For each one:
    the owner publishes it later with the workflow's manual run (source
    `rebase-attempt`) or by pushing that tip to `publish-to-main`.
 
-> **Last rebased onto upstream:** `96b25010c` (`96b25010c538d372e4a934bbb6e377da0fcfb879`)
-> — _chore: cleanup moby import aliases_, on 2026-11-27.
-> _(Previously `204ad2faa`, 2026-11-20. Earlier rebase narratives live in this
-> file's history, e.g. `git show 31523ebd6:FORK.md` for the `204ad2faa` one.)_
+> **Last rebased onto upstream:** `996065702` (`996065702aa95efb596b10d2268a40e90fbc80f4`)
+> — _chore(deps): bump kit modules and gopsutil_, on 2026-12-04.
+> _(Previously `96b25010c`, 2026-11-27. Earlier rebase narratives live in this
+> file's history, e.g. `git show 5f4449681:FORK.md` for the `96b25010c` one.)_
 >
-> This rebase carried **82 upstream commits** (release 3.2.0). Themes: RBAC
-> user groups, resource-level permissions and OIDC/LDAP group mappings
-> (migrations `00124`–`00126`); a shared backup engine for projects, volumes
-> and Arcane itself with per-project schedules (`00118`–`00123`); an
-> **opt-in (include) mode for auto-update and auto-heal** (`32c86e0c6`);
-> GitOps runs skipped when the remote branch is unchanged (`c48653c09`); a
-> manager that can run without its own Docker; many perf fixes; dependency and
-> Crowdin churn. Workflows only moved action pins.
+> This rebase carried **91 upstream commits** (release 3.2.1 and after).
+> Themes: a GitOps **redeploy policy** (`running`|`always`|`never`, migration
+> `00129`, `53c36637f`) replacing the `redeployAfterSync` boolean in the UI and
+> update path; operation timeouts split into individual settings (`85f26e34a`,
+> `00128`); UI preferences stored on the user account; auto-update freezing
+> the newest digest and skipping opted-out containers (`4a2d165ea`); many
+> security, perf and E2E fixes; dependency and Crowdin churn. Workflows moved
+> one action pin (`taiki-e/install-action` v2.90.11) and the E2E prefetch list.
 >
-> **Outcome: #12 superseded; eleven entries stay active; one new fork-debt
-> entry (#13).** Conflicts and resolutions:
+> **Outcome: nothing superseded; all twelve active entries kept.** Conflicts
+> and resolutions:
 >
-> 1. **#12 include mode — superseded by `32c86e0c6`.** Upstream shipped the
->    same design: `autoUpdateMode`/`autoHealMode` select settings
->    (`exclude`|`include`) reinterpreting the existing `*ExcludedContainers`
->    CSVs, `ContainerSelection.Allows` as the single inversion point,
->    `UpdaterService.ExcludedContainers` materializing the inverse for the
->    engine port, the per-container toggle inverted in include mode, and an
->    automations-tab UI. The fork commit conflicted in four files and was
->    skipped. See "Superseded / now upstream".
-> 2. **#13 new: settings carry-over.** The fork stored include mode as boolean
->    `autoUpdateIncludeMode`/`autoHealIncludeMode` rows, which upstream's
->    settings service prunes as unknown keys at startup. Without a carry-over a
->    lab instance with include mode on would come up in exclude mode with its
->    allowlist read as a denylist — updating and healing exactly the containers
->    it was meant to leave alone. `fork_settings.go` converts `true` into
->    `autoUpdateMode`/`autoHealMode = include` before the prune.
-> 3. **#7 `UpdateSync`** — upstream's `c48653c09` gave the update-field table a
->    `current` column feeding a `changed` list that forces a re-sync on config
->    change. The fork's `injectCommitEnv` row now carries
->    `current: syncRecord.InjectCommitEnv`, so toggling injection re-syncs even
->    when the branch has not moved (otherwise the toggle would wait for the
->    next commit). A clean-replay break also surfaced in `env_test.go`:
->    upstream's `e93232a24` added a `lookup EnvMap` parameter to
->    `BuildEffectiveEnvContent`; the fork test now passes `nil`.
-> 4. **#11 detach** — project page icon import (upstream added
->    `BackupIcon`/`DownloadIcon`, fork adds `EditIcon`; union kept) and an
->    add/add test conflict at EOF in `project/service_test.go` (both kept; the
->    first resolution lost a closing brace that only `go build` caught).
-> 5. **#7/#8 hooks** — no textual conflict, but `golangci-lint`'s `gocognit`
->    flagged `database.Initialize` (47 > 45) once upstream's new code met the
->    fork's two hook lines. Both moved behind one `migrateForkDatabase` call
->    (fork commit "run the fork's database hooks in one call").
-> 6. **#3** — upstream's `ci.yml` pin bump (`taiki-e/install-action` v2.90.8)
->    replayed cleanly. `build-next-images.yml` had drifted to tag pins
->    (`actions/checkout@v7.0.0`, `docker/login-action@v4.4.0`) even though this
->    file claimed digests; it now uses upstream's digests (`checkout` v7.0.1
->    `3d3c42e5…`, `login-action` v4.8.0 `8aa5831f…`). Crowdin guards intact.
-> 7. #1, #2, #4, #5, #6, #8, #9, #10 replayed clean. Re-checks: upstream's
->    sync table still toasts success on any 2xx with a single
->    `isLoading.syncing`; its copy button still renders the `isSecure`
->    fallback; the apikey admin lines still WARN; all six nginx pull sites are
->    on the mirror and `TEST_IMAGE_REFS.nginx` stays on ECR; `00095` is
->    unchanged and no new migration rebuilds `gitops_syncs`. Upstream's
->    sync-table "Disconnect" (deletes a backup/bidirectional sync) predates
->    `204ad2faa` and does not cover #11's deploy-mode detach.
+> 1. **#7 vs. the redeploy policy (`53c36637f`)** — conflicts in the GitOps
+>    service, `project/model.go`, `project/service.go`, the sync form and both
+>    frontend type files. Each was a union: `InjectCommitEnv` sits beside
+>    upstream's `RedeployPolicy` in the model, the create path, the
+>    `EnsureGitOpsProjectLinked` copy, the zod schema, form defaults, submitted
+>    fields and `GitOpsSyncWritable`. Upstream moved `UpdateSync`'s mode
+>    validation into `validateUpdateMode` in `gitops/helpers.go`, so the fork's
+>    backup-mode `InjectCommitEnv` rejection moved there (new file for this
+>    entry). The fork's old `redeployAfterSync` row in the update table was
+>    dropped — upstream now handles it through `applyRedeployPolicyUpdate`;
+>    the `injectCommitEnv` row stays. `BackupOnSave`'s GORM tag follows
+>    upstream's `59479e806` (no `default:true`).
+> 2. **#9** — upstream's `ci.yml` and `global-setup.ts` replaced the minio and
+>    rustic prefetches with `ghcr.io/getarcaneapp/tools:latest` (and
+>    `rusticImage()` in global setup). The fork's `pull_with_retry` list follows
+>    (playwright, mirrored nginx, busybox, tools); global setup keeps the
+>    mirrored nginx plus upstream's tools and rustic entries. Re-grep of
+>    `tests/` found no new nginx pull site; `mirror.gcr.io` still serves
+>    `library/nginx:stable-alpine` (manifest HTTP 200).
+> 3. **#11** — add/add conflict at EOF in `gitops/service_test.go` (both kept).
+>    Two clean-replay breaks only the build caught: upstream's `85f26e34a`
+>    removed `defaultGitSyncTimeout`, so the detach's admission wait now uses
+>    `timeouts.GetDuration(GitSyncTimeout setting, timeouts.DefaultGitSync)`
+>    exactly like `DeleteSync`/`PerformSync`; and `e3b74fbae` removed
+>    `ProjectServiceParams.RegistryCredentialsProvider` and its
+>    `testRegistryCredentials` helper, so the three project tests dropped that
+>    field.
+> 4. **#3** — `ci.yml` conflicted only in the prefetch block (see 2); the pin
+>    bump and the `--project='chromium*'` matrix change replayed cleanly.
+>    `build-next-images.yml`, the Crowdin guards and `publish-to-main.yml`
+>    replayed unchanged.
+> 5. #1, #2, #4, #5, #6, #8, #10, #13 replayed clean. Re-checks: upstream's
+>    sync table still toasts success on any 2xx; its copy button still renders
+>    the `isSecure` fallback; the apikey admin lines still WARN; upstream still
+>    injects no commit metadata and has no detach; `autoUpdateMode`/
+>    `autoHealMode` with `include` are unchanged (#13); `00095` is unchanged and
+>    the only new `gitops_syncs` migration (`00129`) is an `ADD COLUMN`, not a
+>    rebuild.
 >
-> **Still open from the previous rebase:** #7's `injectCommitEnv: true` is
-> still accepted (and inert) on a bidirectional sync, and #11 still offers no
-> detach for bidirectional syncs.
+> **Still open:** #7's `injectCommitEnv: true` is still accepted (and inert)
+> on a bidirectional sync, and #11 still offers no detach for bidirectional
+> syncs. The `rebase-backup-2026-11-20` branch could not be deleted from the
+> cloud agent (the proxy refuses ref deletions); delete it by hand.
 >
 > **Undocumented changes:** none — every file in the fork diff is named by an
 > entry.
 >
 > Verified post-rebase: `go build`/`go vet -tags exclude_frontend ./...`
 > (backend) and `go build`/`go vet` (cli, types) clean; the full
-> `go test -tags exclude_frontend ./...` in `backend/` passes (131 packages, 0
+> `go test -tags exclude_frontend ./...` in `backend/` passes (132 packages, 0
 > failures, `GITHUB_TOKEN` unset), `go test ./...` passes in `cli` and `types`;
 > `golangci-lint` 2.15.0 (built with go1.27.4) reports 0 issues in `backend`,
 > `cli` and `types`; `just format all` changed nothing and `just lint all`
 > passes; `vp -C frontend run build`, `vp -C frontend run check` (0 errors, 0
-> warnings), `vp -C frontend run lint` and `vp fmt --check .` pass. E2E was not
-> run (no Docker daemon in the rebase container), and the #13 carry-over was
-> exercised by its SQLite unit test only — Postgres was not available.
+> warnings) and `vp -C frontend run lint` pass. E2E was not run (no Docker
+> daemon in the rebase container).
 
 ---
 
@@ -534,6 +528,8 @@ When you rebase, work through every entry below. For each one:
   (`GitOpsSync.InjectCommitEnv`), `backend/internal/project/service.go` (the
   `exhaustruct` copy in `EnsureGitOpsProjectLinked`),
   `backend/internal/gitops/service.go` (create/update/backup-mode validation),
+  `backend/internal/gitops/helpers.go` (`validateUpdateMode`'s backup-mode
+  rejection, since the `996065702` rebase),
   `backend/internal/gitops/children/sync/service.go` (the injection itself),
   `backend/internal/gitops/children/sync/service_test.go`,
   `backend/internal/database/fork_schema.go`,
@@ -598,6 +594,14 @@ When you rebase, work through every entry below. For each one:
   unchanged branch); the `injectCommitEnv` row carries
   `current: syncRecord.InjectCommitEnv` so a toggle reaches the containers
   without waiting for a commit. `ensureForkSchema` now also runs #13.
+
+- **At the `996065702` rebase** upstream's redeploy policy (`53c36637f`)
+  replaced the form's `redeployAfterSync` switch with a `redeployPolicy` select
+  and moved `UpdateSync`'s mode checks into `validateUpdateMode`
+  (`gitops/helpers.go`); `injectCommitEnv` sits beside `redeployPolicy`
+  everywhere and its backup-mode rejection moved into that helper. The
+  `never` (files-only) policy still writes the merged `.env`, so injected
+  values land on disk and reach containers on the next manual redeploy.
 
 ### 8. One-time repair for databases migrated by a fork build that recorded the fork migration as Goose `95`
 
@@ -743,6 +747,9 @@ When you rebase, work through every entry below. For each one:
   now seeds two jobs instead of three; the prefetch list itself is unchanged.
   Re-verified that `mirror.gcr.io` serves `library/nginx:stable-alpine` and
   `library/alpine:3.20` anonymously (manifest HTTP 200 for both).
+  At the `996065702` rebase upstream replaced the minio/rustic prefetches with
+  `ghcr.io/getarcaneapp/tools:latest` (CI) and `tools` + `rusticImage()`
+  (global setup); the fork's retrying list follows. No new nginx pull site.
 - **Redundancy check:** Drop if upstream moves these pulls off `public.ecr.aws`
   itself. (Upstream's `081c9ac` moved nginx _within_ ECR, from
   `docker/library/nginx` to the `nginx/nginx` gallery namespace — still
@@ -909,6 +916,12 @@ When you rebase, work through every entry below. For each one:
   upstream's `gitOwnsFiles`/`gitSyncsBothWays`; the button stays in the
   `gitOwnsFiles` banner, so bidirectional projects have no convert action.
   **Open question:** whether to offer detach for bidirectional syncs.
+
+- **At the `996065702` rebase** `defaultGitSyncTimeout` was removed by
+  upstream's `85f26e34a`; the detach's admission wait now reads the
+  `GitSyncTimeout` setting via `timeouts.GetDuration(…, timeouts.DefaultGitSync)`
+  like `DeleteSync`. The project tests dropped `RegistryCredentialsProvider`
+  (removed by `e3b74fbae`).
 
 ### 13. Carry the retired include-mode settings into upstream's mode settings
 

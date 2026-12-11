@@ -91,7 +91,7 @@ When you rebase, work through every entry below. For each one:
    `paraglide:compile` script any more — run `vp -C frontend run build` once
    (it writes `src/lib/paraglide`) before `vp -C frontend run check` and
    `vp -C frontend run lint`; `golangci-lint` must be **built with Go ≥ the
-   module's `go` line** (`GOTOOLCHAIN=go1.27.4 go install
+   module's `go` line** (`GOTOOLCHAIN=go1.27.5 go install
    github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest`), or it
    refuses to load the config; run it in `backend/`, `cli/` and `types/`. In a
    cloud container that exports `GITHUB_TOKEN`, run `go test` with
@@ -122,79 +122,74 @@ When you rebase, work through every entry below. For each one:
    the owner publishes it later with the workflow's manual run (source
    `rebase-attempt`) or by pushing that tip to `publish-to-main`.
 
-> **Last rebased onto upstream:** `996065702` (`996065702aa95efb596b10d2268a40e90fbc80f4`)
-> — _chore(deps): bump kit modules and gopsutil_, on 2026-12-04.
-> _(Previously `96b25010c`, 2026-11-27. Earlier rebase narratives live in this
-> file's history, e.g. `git show 5f4449681:FORK.md` for the `96b25010c` one.)_
+> **Last rebased onto upstream:** `75f9fbc1c` (`75f9fbc1c1deecaf6a2039f627e808471c3d6273`)
+> — _release: 3.3.1_, on 2026-12-11.
+> _(Previously `996065702`, 2026-12-04. Earlier rebase narratives live in this
+> file's history, e.g. `git show f623d46b6:FORK.md` for the `996065702` one,
+> also kept on the `rebase-backup-2026-12-11` branch.)_
 >
-> This rebase carried **91 upstream commits** (release 3.2.1 and after).
-> Themes: a GitOps **redeploy policy** (`running`|`always`|`never`, migration
-> `00129`, `53c36637f`) replacing the `redeployAfterSync` boolean in the UI and
-> update path; operation timeouts split into individual settings (`85f26e34a`,
-> `00128`); UI preferences stored on the user account; auto-update freezing
-> the newest digest and skipping opted-out containers (`4a2d165ea`); many
-> security, perf and E2E fixes; dependency and Crowdin churn. Workflows moved
-> one action pin (`taiki-e/install-action` v2.90.11) and the E2E prefetch list.
+> This rebase carried **104 upstream commits** (releases 3.3.0 and 3.3.1).
+> Themes: a global quick-search palette and sidebar agent filter; Solar icon
+> set and Mona Sans fonts across the frontend; unsaved-edit guards and
+> confirmations on many pages; PostgreSQL system-database backup/restore and
+> backup storage statistics (migration `00130`, an `ADD TABLE`/column change,
+> not a `gitops_syncs` rebuild); GitOps fixes (branch-switch baseline
+> `d82787c7b`/`cb43c42d9`, a destination-change lease in `UpdateSync`,
+> bidirectional tag updates `9d920889a`, manager-side repository retention
+> `228993fcd`); swarm stacks loading `COMPOSE_FILE` and global env
+> (`e4e43810a`, `7c2ef78aa`); ML-DSA-87 agent certs; Go 1.27.5. Workflows moved
+> only action pins (`taiki-e/install-action` v2.90.18, `setup-vp` v1.22.1,
+> CodeQL, Crowdin, cosign).
 >
 > **Outcome: nothing superseded; all twelve active entries kept.** Conflicts
 > and resolutions:
 >
-> 1. **#7 vs. the redeploy policy (`53c36637f`)** — conflicts in the GitOps
->    service, `project/model.go`, `project/service.go`, the sync form and both
->    frontend type files. Each was a union: `InjectCommitEnv` sits beside
->    upstream's `RedeployPolicy` in the model, the create path, the
->    `EnsureGitOpsProjectLinked` copy, the zod schema, form defaults, submitted
->    fields and `GitOpsSyncWritable`. Upstream moved `UpdateSync`'s mode
->    validation into `validateUpdateMode` in `gitops/helpers.go`, so the fork's
->    backup-mode `InjectCommitEnv` rejection moved there (new file for this
->    entry). The fork's old `redeployAfterSync` row in the update table was
->    dropped — upstream now handles it through `applyRedeployPolicyUpdate`;
->    the `injectCommitEnv` row stays. `BackupOnSave`'s GORM tag follows
->    upstream's `59479e806` (no `default:true`).
-> 2. **#9** — upstream's `ci.yml` and `global-setup.ts` replaced the minio and
->    rustic prefetches with `ghcr.io/getarcaneapp/tools:latest` (and
->    `rusticImage()` in global setup). The fork's `pull_with_retry` list follows
->    (playwright, mirrored nginx, busybox, tools); global setup keeps the
->    mirrored nginx plus upstream's tools and rustic entries. Re-grep of
->    `tests/` found no new nginx pull site; `mirror.gcr.io` still serves
->    `library/nginx:stable-alpine` (manifest HTTP 200).
-> 3. **#11** — add/add conflict at EOF in `gitops/service_test.go` (both kept).
->    Two clean-replay breaks only the build caught: upstream's `85f26e34a`
->    removed `defaultGitSyncTimeout`, so the detach's admission wait now uses
->    `timeouts.GetDuration(GitSyncTimeout setting, timeouts.DefaultGitSync)`
->    exactly like `DeleteSync`/`PerformSync`; and `e3b74fbae` removed
->    `ProjectServiceParams.RegistryCredentialsProvider` and its
->    `testRegistryCredentials` helper, so the three project tests dropped that
->    field.
-> 4. **#3** — `ci.yml` conflicted only in the prefetch block (see 2); the pin
->    bump and the `--project='chromium*'` matrix change replayed cleanly.
->    `build-next-images.yml`, the Crowdin guards and `publish-to-main.yml`
->    replayed unchanged.
-> 5. #1, #2, #4, #5, #6, #8, #10, #13 replayed clean. Re-checks: upstream's
->    sync table still toasts success on any 2xx; its copy button still renders
->    the `isSecure` fallback; the apikey admin lines still WARN; upstream still
->    injects no commit metadata and has no detach; `autoUpdateMode`/
->    `autoHealMode` with `include` are unchanged (#13); `00095` is unchanged and
->    the only new `gitops_syncs` migration (`00129`) is an `ADD COLUMN`, not a
->    rebuild.
+> 1. **#3** — `ci.yml`: the usual modify/delete of the `cli-e2e-tests` job,
+>    resolved by keeping the fork's deletion. The pin bumps replayed cleanly;
+>    no stale digest remains in the fork's workflows, and
+>    `build-next-images.yml`'s `checkout`/`login-action` pins still match
+>    upstream's.
+> 2. **#7 vs. swarm `COMPOSE_FILE` support (`7c2ef78aa`)** — in
+>    `gitops/children/sync/service.go` upstream added a block writing a
+>    non-default compose override under its own name before the swarm `.env`
+>    write; kept upstream's block and applied the fork's
+>    `|| sync.InjectCommitEnv` to the `.env` condition after it. In
+>    `service_test.go` both sides appended tests at the same spot (union).
+>    One clean-replay break only `go vet` caught: upstream's `982032cdd` added
+>    `TestGitOpsSyncService_SyncProjectDirectory_NamesUnwritableProjectsDirectory`,
+>    calling `syncProjectDirectory` without the fork's `commitHash` argument;
+>    it now passes `""` (squashed into #7's commit).
+> 3. #1, #2, #4, #5, #6, #8, #9, #10, #11, #13 replayed clean. Re-checks:
+>    upstream's sync table still toasts success on any 2xx with the single
+>    `isLoading.syncing` flag; its copy button still renders the `isSecure`
+>    fallback; upstream still injects no commit metadata and has no detach
+>    (its "disconnect" only applies to bidirectional/backup syncs, as before);
+>    upstream's new `UpdateSync` destination lease does not touch
+>    `DetachManagedProjects`; the only new migration is `00130`; no new nginx
+>    pull site appeared under `tests/` (`images.spec.ts`'s
+>    `TEST_IMAGE_REFS.nginx` is a metadata reference, unchanged).
 >
 > **Still open:** #7's `injectCommitEnv: true` is still accepted (and inert)
 > on a bidirectional sync, and #11 still offers no detach for bidirectional
-> syncs. The `rebase-backup-2026-11-20` branch could not be deleted from the
-> cloud agent (the proxy refuses ref deletions); delete it by hand.
+> syncs. The `rebase-backup-2026-11-20` and `rebase-backup-2026-11-27`
+> branches could not be deleted from the cloud agent (the proxy refuses ref
+> deletions, via both `git push --delete` and the REST API); delete them by
+> hand, keeping the two newest (`2026-12-04`, `2026-12-11`).
 >
 > **Undocumented changes:** none — every file in the fork diff is named by an
 > entry.
 >
 > Verified post-rebase: `go build`/`go vet -tags exclude_frontend ./...`
 > (backend) and `go build`/`go vet` (cli, types) clean; the full
-> `go test -tags exclude_frontend ./...` in `backend/` passes (132 packages, 0
+> `go test -tags exclude_frontend ./...` in `backend/` passes (133 packages, 0
 > failures, `GITHUB_TOKEN` unset), `go test ./...` passes in `cli` and `types`;
-> `golangci-lint` 2.15.0 (built with go1.27.4) reports 0 issues in `backend`,
-> `cli` and `types`; `just format all` changed nothing and `just lint all`
-> passes; `vp -C frontend run build`, `vp -C frontend run check` (0 errors, 0
-> warnings) and `vp -C frontend run lint` pass. E2E was not run (no Docker
-> daemon in the rebase container).
+> `golangci-lint` 2.16.0 (built with go1.27.5) reports 0 issues in `backend`,
+> `cli` and `types`; `just lint all` passes; `just format all` changed only
+> upstream's release-generated `.arcane.json` and `CHANGELOG.md` (reverted —
+> upstream drift, not the fork's); `vp -C frontend run build`,
+> `vp -C frontend run check` (0 errors, 0 warnings) and
+> `vp -C frontend run lint` pass. E2E was not run (no Docker daemon in the
+> rebase container).
 
 ---
 

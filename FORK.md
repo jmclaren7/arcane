@@ -110,6 +110,12 @@ When you rebase, work through every entry below. For each one:
    22), and `pip install rust-just` in a scratch venv supplies `just` for
    `just format all` / `just lint all` and for the pre-commit hook that
    `pnpm install`'s `vp config` turns on (it runs `just format go --check`).
+   **Since the `576a007a4` rebase:** upstream aliases every internal domain
+   import as `<domain>Internal` (`eventInternal`, `projectInternal`,
+   `imageInternal`, `kvInternal`, …) and its tests import
+   `github.com/go-openapi/testify/v2`. Fork code written against the old names
+   replays without a textual conflict and fails only at `go build` (production)
+   or `go vet` (tests); fix each in its owning commit.
 4. Keep this file in sync: update the "Last rebased onto" marker, and move
    entries between the "Active" and "Superseded" sections as upstream evolves.
 5. **Publish through the workflow, never by pushing `main` directly.** Once
@@ -122,71 +128,79 @@ When you rebase, work through every entry below. For each one:
    the owner publishes it later with the workflow's manual run (source
    `rebase-attempt`) or by pushing that tip to `publish-to-main`.
 
-> **Last rebased onto upstream:** `75f9fbc1c` (`75f9fbc1c1deecaf6a2039f627e808471c3d6273`)
-> — _release: 3.3.1_, on 2026-12-11.
-> _(Previously `996065702`, 2026-12-04. Earlier rebase narratives live in this
-> file's history, e.g. `git show f623d46b6:FORK.md` for the `996065702` one,
-> also kept on the `rebase-backup-2026-12-11` branch.)_
+> **Last rebased onto upstream:** `576a007a4` (`576a007a4c68e72b590921466a7cc4d9bc592f1b`)
+> — _release: 3.4.0_, on 2026-12-18.
+> _(Previously `75f9fbc1c`, 2026-12-11. Earlier rebase narratives live in this
+> file's history, e.g. `git show df03bec05:FORK.md` for the `75f9fbc1c` one,
+> also kept on the `rebase-backup-2026-12-18` branch.)_
 >
-> This rebase carried **104 upstream commits** (releases 3.3.0 and 3.3.1).
-> Themes: a global quick-search palette and sidebar agent filter; Solar icon
-> set and Mona Sans fonts across the frontend; unsaved-edit guards and
-> confirmations on many pages; PostgreSQL system-database backup/restore and
-> backup storage statistics (migration `00130`, an `ADD TABLE`/column change,
-> not a `gitops_syncs` rebuild); GitOps fixes (branch-switch baseline
-> `d82787c7b`/`cb43c42d9`, a destination-change lease in `UpdateSync`,
-> bidirectional tag updates `9d920889a`, manager-side repository retention
-> `228993fcd`); swarm stacks loading `COMPOSE_FILE` and global env
-> (`e4e43810a`, `7c2ef78aa`); ML-DSA-87 agent certs; Go 1.27.5. Workflows moved
-> only action pins (`taiki-e/install-action` v2.90.18, `setup-vp` v1.22.1,
-> CodeQL, Crowdin, cosign).
+> This rebase carried **83 upstream commits** (release 3.4.0). Themes: GitOps
+> drift checks, stored Git credentials and webhook targets (`2614a670b`,
+> migrations `00138`–`00140`), custom backup commit messages (`76e81b3c2`,
+> `00141`), compose-override support in directory syncs (`fa7f22c5c`), go-git
+> v6 (`7e00c6ae2`); compose revision history, external secret sources, metrics
+> history and host temperature monitoring, Quadlet tooling, per-job automation
+> panels; and two tree-wide refactors that matter to this fork: internal domain
+> imports are now aliased `<domain>Internal` (`177f88d31`) and tests use
+> `github.com/go-openapi/testify/v2` instead of `stretchr/testify`
+> (`e5d3b8367`). Workflows moved action pins only (`taiki-e/install-action`
+> v2.91.3, `setup-vp` v1.23.1) plus the E2E tools-image prefetch, which now
+> pulls `getarcaneapp/tools:latest` from Docker Hub and tags it
+> `ghcr.io/getarcaneapp/tools:latest`.
 >
 > **Outcome: nothing superseded; all twelve active entries kept.** Conflicts
 > and resolutions:
 >
-> 1. **#3** — `ci.yml`: the usual modify/delete of the `cli-e2e-tests` job,
->    resolved by keeping the fork's deletion. The pin bumps replayed cleanly;
->    no stale digest remains in the fork's workflows, and
->    `build-next-images.yml`'s `checkout`/`login-action` pins still match
->    upstream's.
-> 2. **#7 vs. swarm `COMPOSE_FILE` support (`7c2ef78aa`)** — in
->    `gitops/children/sync/service.go` upstream added a block writing a
->    non-default compose override under its own name before the swarm `.env`
->    write; kept upstream's block and applied the fork's
->    `|| sync.InjectCommitEnv` to the `.env` condition after it. In
->    `service_test.go` both sides appended tests at the same spot (union).
->    One clean-replay break only `go vet` caught: upstream's `982032cdd` added
->    `TestGitOpsSyncService_SyncProjectDirectory_NamesUnwritableProjectsDirectory`,
->    calling `syncProjectDirectory` without the fork's `commitHash` argument;
->    it now passes `""` (squashed into #7's commit).
-> 3. #1, #2, #4, #5, #6, #8, #9, #10, #11, #13 replayed clean. Re-checks:
->    upstream's sync table still toasts success on any 2xx with the single
->    `isLoading.syncing` flag; its copy button still renders the `isSecure`
->    fallback; upstream still injects no commit metadata and has no detach
->    (its "disconnect" only applies to bidirectional/backup syncs, as before);
->    upstream's new `UpdateSync` destination lease does not touch
->    `DetachManagedProjects`; the only new migration is `00130`; no new nginx
->    pull site appeared under `tests/` (`images.spec.ts`'s
->    `TEST_IMAGE_REFS.nginx` is a metadata reference, unchanged).
+> 1. **#3/#9** — `ci.yml`: upstream's tools-image change landed inside the
+>    fork's retrying prefetch block; kept the fork's `pull_with_retry` list and
+>    took upstream's Docker Hub pull + `docker tag`. The `cli-e2e-tests` job was
+>    the usual modify/delete, resolved by keeping the fork's deletion.
+> 2. **#7** — `gitops/children/sync/service.go`: textual conflict from the
+>    alias rename only (`projectpkg` → `projectInternal`) next to
+>    `gitMetadataEnvContent`; kept the fork's helper under the new alias.
+> 3. **#11** — `gitops-sync-service.ts`: upstream added `checkDrift` at the
+>    spot the fork added `detachManagedProjects`; kept both.
+> 4. **Clean-replay breaks, found by the build gates and squashed into their
+>    owning commits:** stale aliases in fork code (`event.` → `eventInternal.`
+>    in `gitops/service.go` and `project/service.go`; `projectpkg`, `event`,
+>    `image`, `kv` in the #7 and #11 tests); the three `fork_*_test.go` files
+>    still importing `stretchr/testify`; and in `sync-table.svelte` upstream's
+>    new `DriftField` snippet reading `isLoading.syncing`, the flag #4 removes —
+>    it now reads `syncingIds.includes(item.id)`.
+> 5. #1, #2, #5, #6, #8, #10, #13 replayed clean. Re-checks: upstream's sync
+>    table still toasts success on any 2xx with the single `isLoading.syncing`
+>    flag; its copy button still renders the `isSecure` fallback; it still
+>    renders full commit hashes; it still injects no commit metadata and has no
+>    detach; `apikey` still logs both lines at WARN; no new migration rebuilds
+>    `gitops_syncs` (`00140`/`00141` are `ADD COLUMN`); `autoUpdateMode` /
+>    `autoHealMode` and `00095` are unchanged; no new nginx pull site under
+>    `tests/`; `mirror.gcr.io` still serves `library/nginx:stable-alpine`
+>    (manifest HTTP 200). Upstream's drift hashing skips the reserved root env
+>    files and its runtime drift compares images and states only, so #7's
+>    injected `.env` keys do not register as drift.
 >
-> **Still open:** #7's `injectCommitEnv: true` is still accepted (and inert)
-> on a bidirectional sync, and #11 still offers no detach for bidirectional
-> syncs. The `rebase-backup-2026-11-20` and `rebase-backup-2026-11-27`
-> branches could not be deleted from the cloud agent (the proxy refuses ref
-> deletions, via both `git push --delete` and the REST API); delete them by
-> hand, keeping the two newest (`2026-12-04`, `2026-12-11`).
+> **Still open / flagged:** #7's `injectCommitEnv: true` is still accepted
+> (and inert) on a bidirectional sync, and #11 still offers no detach for
+> bidirectional syncs. New this cycle: #11's detach leaves upstream's new
+> `managed_hashes`, `deployed_services` and `drift` columns on the sync row;
+> with no project linked the drift check reports `unknown` and the next manual
+> sync recomputes them, so nothing was changed — decide whether detach should
+> clear them. The
+> `rebase-backup-2026-11-20`, `-11-27` and `-12-04` branches could not be
+> deleted from the cloud agent (the proxy ignores ref deletions); delete them
+> by hand, keeping the two newest (`2026-12-11`, `2026-12-18`).
 >
 > **Undocumented changes:** none — every file in the fork diff is named by an
 > entry.
 >
 > Verified post-rebase: `go build`/`go vet -tags exclude_frontend ./...`
 > (backend) and `go build`/`go vet` (cli, types) clean; the full
-> `go test -tags exclude_frontend ./...` in `backend/` passes (133 packages, 0
+> `go test -tags exclude_frontend ./...` in `backend/` passes (138 packages, 0
 > failures, `GITHUB_TOKEN` unset), `go test ./...` passes in `cli` and `types`;
-> `golangci-lint` 2.16.0 (built with go1.27.5) reports 0 issues in `backend`,
-> `cli` and `types`; `just lint all` passes; `just format all` changed only
-> upstream's release-generated `.arcane.json` and `CHANGELOG.md` (reverted —
-> upstream drift, not the fork's); `vp -C frontend run build`,
+> `just lint all` passes with `golangci-lint` 2.16.0 (built with go1.27.5)
+> reporting 0 issues in `backend`, `cli` and `types`; `just format all` changed
+> only upstream's release-generated `.arcane.json` and `CHANGELOG.md` (reverted
+> — upstream drift, not the fork's); `vp -C frontend run build`,
 > `vp -C frontend run check` (0 errors, 0 warnings) and
 > `vp -C frontend run lint` pass. E2E was not run (no Docker daemon in the
 > rebase container).
@@ -350,7 +364,7 @@ When you rebase, work through every entry below. For each one:
   digest bump.
   `build-next-images.yml` pins
   `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1` and
-  `docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0`,
+  `docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0`,
   copied verbatim from upstream. The `docker/*` actions the fork uses alone
   (`setup-qemu-action`, `setup-buildx-action`, `metadata-action`,
   `build-push-action`) stay on tags: upstream pins none of them, so there is no
@@ -404,6 +418,12 @@ When you rebase, work through every entry below. For each one:
   read/write on this repository. `GITHUB_TOKEN` cannot push commits that touch
   workflow files, and its pushes would not trigger Build Next Images. Fork-only;
   upstream has no counterpart.
+- **At the `576a007a4` rebase** `ci.yml` inherited upstream's pin bumps
+  (`taiki-e/install-action` v2.91.3, `setup-vp` v1.23.1) and its tools-image
+  change: the prefetch pulls `getarcaneapp/tools:latest` from Docker Hub
+  (through the fork's `pull_with_retry`) and tags it
+  `ghcr.io/getarcaneapp/tools:latest`. `build-next-images.yml` replayed clean
+  and its two digests still match upstream's.
 
 ### 4. GitOps manual sync: honest feedback and per-row spinner
 
@@ -455,6 +475,11 @@ When you rebase, work through every entry below. For each one:
   rows onto `canRunPush`/`pushesToGit` and toasts onto `successMessage(sync,
   message)`; `syncingIds` and the `result.success` branch were re-applied onto
   them.
+
+- **At the `576a007a4` rebase** upstream's drift column added a `DriftField`
+  snippet whose `onSync` is gated on `!isLoading.syncing`; it replayed clean
+  and broke `svelte-check`. It now reads `!syncingIds.includes(item.id)`. Any
+  new upstream reader of `isLoading.syncing` in this file needs the same swap.
 
 ### 5. Short commit hash display with full hash on hover
 
@@ -597,6 +622,12 @@ When you rebase, work through every entry below. For each one:
   everywhere and its backup-mode rejection moved into that helper. The
   `never` (files-only) policy still writes the merged `.env`, so injected
   values land on disk and reach containers on the next manual redeploy.
+
+- **At the `576a007a4` rebase** only the import alias changed
+  (`projectInternal`). Upstream's new drift check was read against the
+  injection: `managedHashes` skips `projects.ReservedRootEnvFiles` and
+  `GitOpsRuntimeDrift` compares images and container states, so the injected
+  keys never show up as drift. Re-check if upstream starts hashing `.env`.
 
 ### 8. One-time repair for databases migrated by a fork build that recorded the fork migration as Goose `95`
 
@@ -745,6 +776,10 @@ When you rebase, work through every entry below. For each one:
   At the `996065702` rebase upstream replaced the minio/rustic prefetches with
   `ghcr.io/getarcaneapp/tools:latest` (CI) and `tools` + `rusticImage()`
   (global setup); the fork's retrying list follows. No new nginx pull site.
+  At the `576a007a4` rebase upstream's CI moved the tools image to Docker Hub
+  (`getarcaneapp/tools:latest`, then `docker tag` to the `ghcr.io` name the app
+  asks for); the fork's list follows, still through `pull_with_retry`. No new
+  nginx pull site; `mirror.gcr.io` re-verified (manifest HTTP 200).
 - **Redundancy check:** Drop if upstream moves these pulls off `public.ecr.aws`
   itself. (Upstream's `081c9ac` moved nginx _within_ ECR, from
   `docker/library/nginx` to the `nginx/nginx` gallery namespace — still
@@ -917,6 +952,14 @@ When you rebase, work through every entry below. For each one:
   `GitSyncTimeout` setting via `timeouts.GetDuration(…, timeouts.DefaultGitSync)`
   like `DeleteSync`. The project tests dropped `RegistryCredentialsProvider`
   (removed by `e3b74fbae`).
+
+- **At the `576a007a4` rebase** the alias rename reached the production code
+  (`eventInternal.` in `DetachManagedProjects` and
+  `ReleaseGitOpsProjectLinks`) and the tests (`projectInternal`,
+  `eventInternal`, `imageInternal`, `kvInternal`). **Open question:** upstream's
+  drift feature added `managed_hashes`, `deployed_services` and `drift` to the
+  sync row; the detach leaves them (harmless: no linked project means drift is
+  `unknown`, and a re-adopting sync recomputes them).
 
 ### 13. Carry the retired include-mode settings into upstream's mode settings
 

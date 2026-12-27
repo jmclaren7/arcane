@@ -106,7 +106,8 @@ async function withPreferences(
 async function mockRemoteEnvironment(page: Page, preferences: Preferences = {}) {
 	const remote: { failure?: string } = {};
 	const local = await page.request.get('/api/agents/0');
-	const localEnvironment = (await local.json()).data;
+	// The real name is the Docker host's, and the UI requests agents in name order; pin it so the mocked routes match on any host.
+	const localEnvironment = { ...(await local.json()).data, name: 'Local Docker' };
 	await withPreferences(page, () => preferences, [localEnvironment, remoteEnvironment]);
 	await page.route(/\/api\/stream(?:\?.*)?$/, (route) => route.abort());
 	await page.route(/\/api\/agents(?:\?.*)?$/, (route) =>

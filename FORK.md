@@ -441,6 +441,13 @@ When you rebase, work through every entry below. For each one:
   `docker/build-push-action`. `release.yml` needs no edit: it is manual-only and
   disabled in the fork's Actions settings. `.depot/workflows/` never runs on
   GitHub.
+- **E2E parallelism (2026-12-27):** upstream runs E2E on 8 CPU runners with
+  `maxWorkers: 5` and `describe.concurrent` blocks. On the fork's smaller
+  `ubuntu-latest` runners the lazy-loaded editor missed its 5 s assertion, and
+  `flaky-reporter.ts` fails the job even when the retry passes. The fork's
+  `Run Playwright E2E tests` step therefore passes
+  `--maxWorkers=3 --maxConcurrency=2`. Keep those flags when upstream edits the
+  step, and lower them before touching a test if load timeouts return.
 - **On every rebase**, run `grep -rn 'runs-on: depot' .github/workflows`. Every
   hit except `release.yml` must sit in a job with that guard, or the job hangs
   until GitHub cancels it.

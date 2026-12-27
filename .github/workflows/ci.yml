@@ -234,7 +234,8 @@ jobs:
 
       - name: Run Playwright E2E tests
         timeout-minutes: 35
-        run: vp -C tests test run ${{ matrix.database.test_projects }}
+        # Upstream tunes the parallelism for 8 CPU runners; the fork's standard ones time out at that load.
+        run: vp -C tests test run --maxWorkers=3 --maxConcurrency=2 ${{ matrix.database.test_projects }}
         env:
           COMPOSE_FILE: ${{ matrix.database.compose_file }}
           E2E_BASE_URL: http://localhost:${{ matrix.database.port }}

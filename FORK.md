@@ -14,7 +14,7 @@ work outside upstream's environment (changes #3, #9); **documentation**
 describing the fork itself and filling gaps in the contributor setup docs (#1,
 #2); and a small set of **behavioural fixes, UI refinements and small
 self-contained features** that are genuinely upstreamable but haven't been
-submitted or merged yet (#4–#7, #10, #11) — plus two pieces of fork-only
+submitted or merged yet (#4–#7, #10, #11, #14) — plus two pieces of fork-only
 debt: the migration-renumbering startup repair (#8) and a one-time carry-over
 of the retired include-mode settings into upstream's own mode settings (#13).
 The fork deliberately carries no
@@ -186,9 +186,7 @@ When you rebase, work through every entry below. For each one:
 > inert) on a bidirectional sync; #11 still offers no detach for bidirectional
 > syncs, and still leaves `managed_hashes`, `deployed_services`, `drift` and now
 > `applied_env_content` on the sync row (harmless while no project is linked).
-> `codeql.yml` and `trivy.yml` are upstream's and ask for Depot runners the fork
-> does not have, so every finished run since 2026-11-25 was cancelled: decide whether to
-> guard them like the Crowdin workflows. The `rebase-backup-2026-11-20`,
+> The `rebase-backup-2026-11-20`,
 > `-11-27`, `-12-04` and `-12-11` branches could not be deleted from the cloud
 > agent (HTTP 403 on ref deletion); delete them by hand, keeping `2026-12-18`
 > and `2026-12-25`.
@@ -271,7 +269,8 @@ When you rebase, work through every entry below. For each one:
 
 - **Files:** `.github/workflows/ci.yml`, `.github/workflows/build-next-images.yml`,
   `.github/workflows/publish-to-main.yml`, `.github/workflows/crowdin-download.yml`,
-  `.github/workflows/crowdin-upload.yml`
+  `.github/workflows/crowdin-upload.yml`, `.github/workflows/codeql.yml`,
+  `.github/workflows/trivy.yml`
 - **Intent:** Make CI run on a fork without upstream-only
   infrastructure:
   - Run on the `main` branch (CI on push/PR; next images on push to
@@ -432,6 +431,19 @@ When you rebase, work through every entry below. For each one:
   v1.23.2) and its cached Oxvelte install, which works on `ubuntu-latest`
   because GitHub's image ships Cargo. `build-next-images.yml` replayed clean and
   its two digests still match upstream's.
+
+- **Security scans guarded (2026-12-27, owner's request):** `codeql.yml` and
+  `trivy.yml` ask for Depot runners, so on the fork they queued for a day and were
+  cancelled, on every push and schedule. Both jobs now carry the same
+  `if: github.repository == 'getarcaneapp/arcane'` guard as the Crowdin
+  workflows; upstream already scans this code. To run them here instead, drop the
+  guard, use `ubuntu-latest`, and swap Trivy's Depot build for
+  `docker/build-push-action`. `release.yml` needs no edit: it is manual-only and
+  disabled in the fork's Actions settings. `.depot/workflows/` never runs on
+  GitHub.
+- **On every rebase**, run `grep -rn 'runs-on: depot' .github/workflows`. Every
+  hit except `release.yml` must sit in a job with that guard, or the job hangs
+  until GitHub cancels it.
 
 ### 4. GitOps manual sync: honest feedback and per-row spinner
 
@@ -1005,6 +1017,21 @@ When you rebase, work through every entry below. For each one:
   (`settings.ContainerModeInclude`); re-check at each rebase.
 - **Delete the whole entry** (both files and the call in `ensureForkSchema`)
   once every lab instance has started a build carrying it.
+
+### 14. All-environments E2E spec independent of the host name
+
+- **Files:** `tests/spec/all-environments.spec.ts`
+- **What:** `mockRemoteEnvironment` pins the mocked local agent's name to
+  `Local Docker` instead of using the real one.
+- **Why:** Arcane names the local agent after the Docker host, and the UI requests
+  agents in name order. GitHub's runners are mostly called `runnervm…`, which
+  sorts after the mocked `Remote Preview`, so the UI asked for
+  `/api/agents/remote-preview-test,0/…` while the mocks only match
+  `0,remote-preview-test`. The specs failed on those hosts and passed on hosts
+  named `ip-10-…`, which kept fork CI red on most runs since October 2026.
+- **Re-apply notes:** One line. Upstreamable as-is.
+- **Redundancy check:** Drop it if upstream pins the name or makes the mocked
+  routes order-independent.
 
 ---
 

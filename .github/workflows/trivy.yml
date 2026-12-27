@@ -19,6 +19,8 @@ concurrency:
 jobs:
   scan:
     name: Scan (${{ matrix.image.name }})
+    # Upstream-only: needs depot runners the fork does not have, and upstream already scans this code.
+    if: github.repository == 'getarcaneapp/arcane'
     runs-on: depot-ubuntu-latest
     timeout-minutes: 30
     permissions:

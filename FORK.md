@@ -122,6 +122,13 @@ When you rebase, work through every entry below. For each one:
    conflict resolutions in Svelte and spec files easily miss the formatter's
    layout. Read the **whole** `go vet` output: each package stops at its first
    error, so fix and re-run until it exits 0.
+   **Since the `b48574e19` rebase:** queries and API types are generated. Never
+   merge `*.sql.go`, `models.go` or `packages/types/src/api.d.ts` by hand; run
+   `just generate queries` and `just generate types`, then check that
+   `sqlc diff` and `just generate types --check` are empty. `just test queries`
+   needs Postgres 18 or later (`casefold`). Test databases now run the real
+   migrations with foreign keys on, so a fork test must insert the environment,
+   repository and project before a sync.
 4. Keep this file in sync: update the "Last rebased onto" marker, and move
    entries between the "Active" and "Superseded" sections as upstream evolves.
 5. **Publish through the workflow, never by pushing `main` directly.** Once
@@ -134,76 +141,60 @@ When you rebase, work through every entry below. For each one:
    the owner publishes it later with the workflow's manual run (source
    `rebase-attempt`) or by pushing that tip to `publish-to-main`.
 
-> **Last rebased onto upstream:** `bce72be53` (`bce72be5347eabdeeb8811aa8a17d617f375fc5a`)
-> — _fix(database): bound reader-connection lifetime in SQLite read pool (#5880)_,
-> on 2026-12-25.
-> _(Previously `576a007a4`, 2026-12-18. Earlier rebase narratives live in this
-> file's history, e.g. `git show ed877c4f7:FORK.md` for the `576a007a4` one,
-> also kept on the `rebase-backup-2026-12-25` branch.)_
+> **Last rebased onto upstream:** `b48574e19` (`b48574e199689f6f5bcaddddfc69d4ce833a7343`)
+> — _fix(images): remove every unused image on prune and mark the ones Arcane keeps (#6197)_,
+> on 2027-01-01.
+> _(Previously `bce72be53`, 2026-12-25. Earlier rebase narratives live in this
+> file's history, e.g. on the `rebase-backup-2027-01-01` branch.)_
 >
-> This rebase carried **420 upstream commits** (releases 3.4.1, 3.4.2 and
-> 3.5.0, plus later work). Themes: a long run of performance fixes, plugins and
-> plugin registries (preview), SCIM provisioning, a customizable sidebar, and
-> richer notifications. Three tree-wide changes matter to this fork: Svelte
-> `{@const x = …}` became `{const x = $derived(…)}` (`1f694d0e8`), JS/Svelte
-> files were reformatted, and `27cf4568d` pruned thousands of lines of backend
-> tests **and their helpers**. Migrations `00142`–`00152` arrived; only `00151`
-> touches `gitops_syncs`, and it is an `ADD COLUMN`.
+> This rebase carried **208 upstream commits** (releases 3.5.1 and 3.6.0, plus
+> later work). Four changes matter to this fork: upstream **removed GORM** and
+> generates its queries with sqlc (`9304d076a` and the series before it);
+> migrations are plain SQL files (`86da0963d`) and run to `00176`; `tests/` moved
+> to `packages/tests` (`d9304a5eb`) and the shared UI and API types to
+> `packages/ui` and `packages/types`; and GitOps gained a discovery mode
+> (`148373fa6`).
 >
-> **Outcome: nothing superseded; all twelve active entries kept.** Conflicts
-> and resolutions:
+> **Outcome: nothing superseded; all twelve active entries kept.** #3, #6, #7, #8
+> and #11 were adapted, the rest replayed with at most trivial conflicts.
 >
-> 1. **#3/#9** — `ci.yml`: upstream moved E2E to an 8-CPU Depot runner and
->    edited `cli-e2e-tests`; kept `ubuntu-latest` and the fork's deletion of
->    that job. Upstream dropped the dead `docker save` itself.
-> 2. **#5** — `sync-table.svelte` and the project page: re-applied the short
->    hash with upstream's `{const … = $derived(…)}` syntax.
-> 3. **#6** — `copy-button.svelte`: upstream made `isSecure` a plain constant;
->    `canCopy` is now one too, and `onMount` is gone.
-> 4. **#7** — `gitops-sync-form.svelte`: `injectCommitEnv` sits beside
->    upstream's new `syncLimitFields` / `limit(…)`. In the sync and env tests,
->    took upstream's deletions and kept only the fork's own tests.
-> 5. **#9** — `images.spec.ts`, `projects.spec.ts`: took upstream's rewritten
->    specs and swapped only the image names.
-> 6. **#11** — project page: kept both upstream's restore handling and the
->    detach handler. In the two service tests, took upstream's pruned files and
->    re-appended the fork's tests.
-> 7. **Clean-replay breaks, found by the gates and squashed into their owning
->    commits:** a new upstream test calling `syncProjectDirectory` without #7's
->    `commitHash`; #11's tests using the deleted `newGitOpsAdmissionGateForTest`
->    and `francistest.Start` (they now build the runtime in
->    `setupDetachTestService`); and formatting in `sync-table.svelte` and
->    `images.spec.ts`.
-> 8. #1, #2, #4, #8, #10 and #13 replayed clean. Re-checks: upstream still
->    toasts success on any 2xx with one `isLoading.syncing` flag, renders full
->    hashes, shows the disabled copy button, injects no commit metadata, has no
->    detach or orphan reconcile, and logs both `apikey` lines at WARN;
->    `autoUpdateMode` / `autoHealMode` and `00095` are unchanged; no new nginx
->    pull site; `mirror.gcr.io` still serves `library/nginx:stable-alpine`
->    (manifest HTTP 200).
+> 1. **#3/#9** — `ci.yml`: kept the fork's runners, mirror and retries on the new
+>    `packages/tests` paths, and kept `cli-e2e-tests` deleted. Upstream's new
+>    `query-check` and `go-checks` jobs are useful here, so they run on
+>    `ubuntu-latest`.
+> 2. **#4/#5** — `sync-table.svelte`, `navigation.ts`, project page: import and
+>    state conflicts only.
+> 3. **#6** — re-applied to `packages/ui`'s copy button.
+> 4. **#7** — rebuilt on sqlc; see the entry.
+> 5. **#8/#13** — same hook, new `Initialize`; still one fork line in `database.go`.
+> 6. **#11** — rebuilt on sqlc, now honours per-resource GitOps permissions, and
+>    refuses a project owned by a discovery sync.
 >
-> **Still open / flagged:** #7's `injectCommitEnv: true` is still accepted (and
-> inert) on a bidirectional sync; #11 still offers no detach for bidirectional
-> syncs, and still leaves `managed_hashes`, `deployed_services`, `drift` and now
-> `applied_env_content` on the sync row (harmless while no project is linked).
-> The `rebase-backup-2026-11-20`,
-> `-11-27`, `-12-04` and `-12-11` branches could not be deleted from the cloud
-> agent (HTTP 403 on ref deletion); delete them by hand, keeping `2026-12-18`
-> and `2026-12-25`.
+> **Flagged for review:**
+>
+> - **#7 overlaps upstream's `185d10e57`**, which always offers
+>   `ARCANE_GIT_COMMIT` for Compose interpolation. It has no short hash, no
+>   branch, no automatic injection into containers and no swarm support, so #7 was
+>   kept. If `${ARCANE_GIT_COMMIT}` in a compose file is all the lab needs, drop #7
+>   and most of this fork's database code goes with it.
+> - Still open: #7's flag is accepted but inert on a bidirectional sync; #11 offers
+>   no detach for bidirectional syncs. The convert button still shows on a project
+>   owned by a discovery sync, where it reports why it cannot run.
+> - Backup branches: the cloud agent cannot delete refs (HTTP 403). Delete
+>   `rebase-backup-2026-12-18` by hand, keeping `2026-12-25` and `2027-01-01`.
 >
 > **Undocumented changes:** none — every file in the fork diff is named by an
 > entry.
 >
-> Verified post-rebase: `go build`/`go vet -tags exclude_frontend ./...`
-> (backend) and `go build`/`go vet` (cli, types) clean; the full
-> `go test -tags exclude_frontend ./...` in `backend/` passes (126 packages, 0
-> failures, `GITHUB_TOKEN` unset), `go test ./...` passes in `cli` and `types`;
-> `golangci-lint` 2.14.0 (built with go1.27.5) reports 0 issues in all three
-> modules; `vp -C frontend run build`, `just lint js` (svelte-check 0 errors,
-> `vp lint`, `oxvelte`, `eslint`, tests type check) and `vp fmt --check` pass.
-> E2E was not run (no Docker daemon in the rebase container). CI on the
-> `576a007a4` publish failed only on an upstream hover-card spec that passed on
-> retry (`images.spec.ts`, "should show hover card tooltip…").
+> Verified post-rebase: `go vet` is clean in all three Go modules; the
+> full `go test -tags exclude_frontend ./...` in `backend/` passes (124 packages,
+> 0 failures, `GITHUB_TOKEN` unset), as do `cli` and `types`; `golangci-lint`
+> 2.14.0 reports 0 issues in all three; the Windows build and vet, proto lint,
+> `just build single frontend`, `just lint js`, `just format … --check` and
+> `just generate types --check` pass, and `sqlc diff` is empty. The fork schema and
+> queries were run twice against a real Postgres 16. `sqlc vet` there failed only on
+> six upstream queries that need `casefold` (Postgres 18+). The race detector and
+> E2E were not run (no Docker daemon in the rebase container); CI covers both.
 
 ---
 
@@ -452,6 +443,14 @@ When you rebase, work through every entry below. For each one:
   hit except `release.yml` must sit in a job with that guard, or the job hangs
   until GitHub cancels it.
 
+- **At the `b48574e19` rebase** `ci.yml` followed the move to `packages/tests` and
+  inherited upstream's pins (`taiki-e/install-action` v2.91.15, `setup-vp`
+  v1.23.3). Two new upstream jobs run here on `ubuntu-latest`: `query-check`
+  (prepares every sqlc query on a Postgres service container) and `go-checks`
+  (protobuf lint, generated frontend types, Windows build). Neither needs a secret.
+  They also cover the fork: a changed fork query or API type fails them until
+  `just generate queries` / `just generate types` is run.
+
 ### 4. GitOps manual sync: honest feedback and per-row spinner
 
 - **Files:** `frontend/src/routes/(app)/gitops/components/sync-table.svelte`
@@ -545,7 +544,7 @@ When you rebase, work through every entry below. For each one:
 
 ### 6. Hide the copy button when the Clipboard API is unavailable
 
-- **Files:** `frontend/src/lib/components/ui/copy-button/copy-button.svelte`
+- **Files:** `packages/ui/src/lib/components/copy-button/copy-button.svelte`
 - **What:** Replace the `isSecure` gate (which rendered a disabled button with an
   "HTTPS required" tooltip) with a `canCopy` check
   (`typeof navigator !== 'undefined' && !!navigator.clipboard`) that hides the
@@ -575,24 +574,28 @@ When you rebase, work through every entry below. For each one:
   `isSecure` did too), so there is no `onMount` any more; the now-unused
   `$app/state` import goes with it.
 
+- **At the `b48574e19` rebase** the component moved to the shared UI package
+  (`a2c460004`).
+
 ### 7. GitOps commit-hash injection into the synced project's env
 
 - **Files:** `backend/pkg/projects/env.go` (incl. `EnvContentChanged`),
-  `backend/pkg/projects/env_test.go`, `backend/internal/project/model.go`
-  (`GitOpsSync.InjectCommitEnv`), `backend/internal/project/service.go` (the
-  `exhaustruct` copy in `EnsureGitOpsProjectLinked`),
-  `backend/internal/gitops/service.go` (create/update/backup-mode validation),
-  `backend/internal/gitops/helpers.go` (`validateUpdateMode`'s backup-mode
-  rejection, since the `996065702` rebase),
+  `backend/pkg/projects/env_test.go`, `backend/internal/gitops/service.go`
+  (list mapping, create, `planUpdate`), `backend/internal/gitops/discover.go`
+  (children inherit the flag), `backend/internal/gitops/helpers.go`
+  (`validateUpdateMode`'s backup-mode rejection),
   `backend/internal/gitops/children/sync/service.go` (the injection itself),
   `backend/internal/gitops/children/sync/service_test.go`,
   `backend/internal/database/fork_schema.go`,
+  `backend/internal/database/fork_schema.postgres.sql`,
   `backend/internal/database/fork_schema_test.go`, one hook line in
-  `backend/internal/database/database.go`, `types/gitops.go`,
-  `frontend/src/lib/types/gitops.ts`, `frontend/src/lib/types/ui/gitops.ts`
-  (`GitOpsSyncWritable`), `frontend/src/lib/components/dialogs/gitops-sync-form.svelte`,
+  `backend/internal/database/database.go`, `backend/sqlc.yaml`,
+  `backend/internal/database/queries/gitops.sql`, `types/gitops.go`,
+  `frontend/src/lib/components/dialogs/gitops-sync-form.svelte`,
   `frontend/src/lib/components/dialogs/gitops-sync-form-fields.svelte`,
-  `frontend/messages/en.json`
+  `frontend/messages/en.json`. Generated, never merge by hand:
+  `backend/internal/database/gitops.sql.go`, `backend/internal/database/models.go`,
+  `packages/types/src/api.d.ts`
 - **What:** An opt-in `injectCommitEnv` flag on a deploy-mode GitOps sync. When
   on, the sync appends `ARCANE_GIT_COMMIT`, `ARCANE_GIT_COMMIT_SHORT` and
   `ARCANE_GIT_BRANCH` to the Git-sourced env content it hands to the three-file
@@ -632,9 +635,15 @@ When you rebase, work through every entry below. For each one:
   submitted `fields`; `changedFields` picks it up through `GitOpsSyncWritable`.
   Copy the neighbouring switch row's markup and classes (upstream's
   `shadcn/no-restyle` lint rejects typography on `<Label>`).
-- **Redundancy check:** Upstream's `5512cc357` added user-supplied per-sync env
-  variables, not commit metadata; upstream still injects nothing about the
-  commit — **keep**.
+- **Redundancy check:** **Partly covered by upstream since `185d10e57`** _(feat:
+  add ARCANE_GIT_COMMIT variable for GitOps compose projects (#6046))_, which
+  passes the full commit to Compose interpolation for every Git-managed project,
+  without an opt-in. Read at `b48574e19`: `mergeRuntimeGlobalEnv` sets it in the
+  interpolation map only, not in the injected variables, and `deliver` passes an
+  empty commit for swarm stacks. Missing: the short hash, the branch, automatic
+  injection into containers and swarm — **keep**, and drop it once upstream covers
+  those or the owner decides interpolation is enough. Both paths yield the same
+  commit, so they do not conflict.
 
 - **At the `204ad2faa` rebase** `syncProjectDirectory` gained upstream's
   `pull *PullRequest` parameter; the fork's `commitHash` follows it. The pull
@@ -668,6 +677,17 @@ When you rebase, work through every entry below. For each one:
   from `.env.git` once the user deletes it from `.env`. It runs before the
   injection and only drops keys from the sync's own variables, so the managed
   block is unaffected.
+
+- **At the `b48574e19` rebase** GORM was gone, so the column had to become known to
+  sqlc without becoming a Goose migration: `fork_schema.postgres.sql` holds the
+  Postgres DDL, `fork_schema.go` embeds and runs it, and `backend/sqlc.yaml` lists
+  it as a second schema input after the migrations. `queries/gitops.sql` names the
+  column in the list query, `CreateGitOpsSync` and `UpdateGitOpsSync`; every
+  `SELECT *` picks it up when regenerated. Keep it **last** in the insert, because
+  upstream converts `GitOpsSync` straight to `CreateGitOpsSyncParams` and Go needs
+  the same field order. To rebase: take upstream's `*.sql.go`, `models.go` and
+  `api.d.ts`, re-apply the query edits, then run `just generate queries` and
+  `just generate types`. Discovery syncs pass the flag on to their children.
 
 ### 8. One-time repair for databases migrated by a fork build that recorded the fork migration as Goose `95`
 
@@ -716,13 +736,17 @@ When you rebase, work through every entry below. For each one:
   `migrateDatabase` call in `Initialize`. That is the only fork line in
   `database.go`; it keeps `Initialize` under `gocognit`'s limit.
 
+- **At the `b48574e19` rebase** upstream's `95` became
+  `00095_drop_retired_schedule_defaults.common.sql` with the same statement, so
+  `forkReplayUpstream95SQL` still matches.
+
 ### 9. E2E test images pulled from a mirror, with retries
 
-- **Files:** `.github/workflows/ci.yml`, `tests/setup/project.data.ts`,
-  `tests/setup/global-setup.ts`,
-  `tests/setup/projects/test-project-static/compose.yaml`,
-  `tests/setup/gitops-test-repo/compose.yaml`,
-  `tests/spec/projects.spec.ts`, `tests/spec/images.spec.ts`
+- **Files:** `.github/workflows/ci.yml`, `packages/tests/setup/project.data.ts`,
+  `packages/tests/setup/global-setup.ts`,
+  `packages/tests/setup/projects/test-project-static/compose.yaml`,
+  `packages/tests/setup/gitops-test-repo/compose.yaml`,
+  `packages/tests/spec/projects.spec.ts`, `packages/tests/spec/images.spec.ts`
 - **What:** The nginx E2E test image comes from `mirror.gcr.io` (Google's
   anonymous Docker Hub pull-through cache) instead of `public.ecr.aws`, every
   prefetch pull (including upstream's `public.ecr.aws/docker/library/busybox`
@@ -824,6 +848,10 @@ When you rebase, work through every entry below. For each one:
   itself. (Upstream's `081c9ac` moved nginx _within_ ECR, from
   `docker/library/nginx` to the `nginx/nginx` gallery namespace — still
   `public.ecr.aws`, still the same anonymous per-IP rate limits — **keep**.)
+
+- **At the `b48574e19` rebase** `tests/` became `packages/tests/`; read every
+  `tests/…` path above with that prefix. No new nginx pull site; `mirror.gcr.io`
+  re-verified for `nginx:stable-alpine` and `alpine:3.20` (HTTP 200).
 
 ### 10. Quieter startup: stop logging non-problems
 
@@ -1005,6 +1033,16 @@ When you rebase, work through every entry below. For each one:
   test prune (`27cf4568d`) deleted the admission-gate helpers, so the GitOps
   tests own `setupDetachTestService`, which starts a real Francis runtime.
 
+- **At the `b48574e19` rebase** the SQL moved to the fork-only
+  `backend/internal/database/queries/fork.sql` (generated into
+  `backend/internal/database/fork.sql.go`), so upstream's query files stay
+  untouched. The detach takes its lease through upstream's `waitForSync`. Two
+  additions: the handler calls `requireSyncAccess` like every other sync route, so
+  a permission on one sync no longer reaches the others; and a sync created by a
+  discovery sync is refused (`errDetachDiscovered`, 409), because the parent's next
+  run would adopt the project again. Exclude the directory on the discovery sync
+  instead, which releases the project.
+
 ### 13. Carry the retired include-mode settings into upstream's mode settings
 
 - **Files:** `backend/internal/database/fork_settings.go`,
@@ -1027,7 +1065,7 @@ When you rebase, work through every entry below. For each one:
 
 ### 14. All-environments E2E spec independent of the host name
 
-- **Files:** `tests/spec/all-environments.spec.ts`
+- **Files:** `packages/tests/spec/all-environments.spec.ts`
 - **What:** `mockRemoteEnvironment` pins the mocked local agent's name to
   `Local Docker` instead of using the real one.
 - **Why:** Arcane names the local agent after the Docker host, and the UI requests
@@ -1039,6 +1077,9 @@ When you rebase, work through every entry below. For each one:
 - **Re-apply notes:** One line. Upstreamable as-is.
 - **Redundancy check:** Drop it if upstream pins the name or makes the mocked
   routes order-independent.
+
+- **At the `b48574e19` rebase** the spec moved to `packages/tests/spec/`; upstream
+  still uses the real agent name — **keep**.
 
 ---
 
